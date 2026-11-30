@@ -19,7 +19,7 @@ param acrName = 'acrafcdmalone'
 param acrResourceGroup = 'rg-afc-shared'
 param foundryAccountName = 'dmalone132-2109-resource'
 param foundryResourceGroup = 'rg-afc-shared'
-param foundryProjectEndpoint = 'https://dmalone132-2109-resource.services.ai.azure.com/api/projects/dmalone132-2109/openai/v1/responses'
+param foundryProjectEndpoint = 'https://dmalone132-2109-resource.services.ai.azure.com/api/projects/dmalone132-2109'
 param foundryAgentModel = 'gpt-4o'
 
 // Microsoft Fabric
