@@ -104,8 +104,12 @@ project, and deploy a chat model such as `gpt-4o`. Note:
 
 ### 2.3 Identity for GitHub Actions (OIDC, no stored secrets)
 
+This repository's GitHub OIDC subjects include the immutable owner and repository IDs.
+For a fork or a repository with different OIDC subject settings, use the exact subject
+reported in the Azure login logs for each environment instead.
+
 ```bash
-REPO=DmaloneMN/Autonomous-Finance-Copilot
+REPO_SUBJECT='DmaloneMN@87717617/Autonomous-Finance-Copilot@1304449469'
 SUB_ID=$(az account show --query id -o tsv)
 
 APP_ID=$(az ad app create --display-name afc-github-deploy --query appId -o tsv)
@@ -116,7 +120,7 @@ for env in build dev staging prod; do
   az ad app federated-credential create --id $APP_ID --parameters "{
     \"name\": \"github-$env\",
     \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:$REPO:environment:$env\",
+    \"subject\": \"repo:$REPO_SUBJECT:environment:$env\",
     \"audiences\": [\"api://AzureADTokenExchange\"]
   }"
 done
@@ -138,6 +142,31 @@ az role assignment create --assignee $APP_ID --role "Role Based Access Control A
 
 Keep `APP_ID`, your tenant ID (`az account show --query tenantId -o tsv`) and `SUB_ID` for
 the next step.
+
+If the app already exists, use its `AZURE_CLIENT_ID` as `APP_ID` instead of creating
+another app. Compare the credentials with the issuer, audience and subject printed in
+the failed Azure login step:
+
+```bash
+APP_ID="<existing AZURE_CLIENT_ID>"
+az ad app federated-credential list --id "$APP_ID"
+```
+
+For example, to update the existing `github-build` credential, set `REPO_SUBJECT` as
+above and run:
+
+```bash
+az ad app federated-credential update --id "$APP_ID" \
+  --federated-credential-id github-build --parameters "{
+    \"issuer\": \"https://token.actions.githubusercontent.com\",
+    \"subject\": \"repo:$REPO_SUBJECT:environment:build\",
+    \"audiences\": [\"api://AzureADTokenExchange\"]
+  }"
+```
+
+Use the actual credential name or ID if different, or create it as above if missing.
+Update credentials for the other environments similarly, matching their token subjects
+exactly. An Azure administrator must apply these changes before rerunning deployment.
 
 ### 2.4 Fill in the parameter files
 
@@ -212,7 +241,7 @@ IMAGE_TAG=$TAG az deployment group create \
 | Symptom | Likely cause |
 |---|---|
 | Deploy fails with `AuthorizationFailed` on a role assignment | The GitHub identity lacks Owner / RBAC Administrator on that resource group (step 2.3). |
-| Azure login fails with `AADSTS70021` | The federated credential's subject doesn't match. It must be `repo:<owner>/<repo>:environment:<env>`, matching the GitHub environment names exactly. |
+| Azure login fails with `AADSTS70021` or `AADSTS700213` | Compare the credential's issuer, audience and subject with the exact values in the Azure login logs; see step 2.3. |
 | New revision fails to pull the image or read secrets right after the first deploy | Role assignments can take a few minutes to take effect. Re-run the deploy job. |
 | Agent calls return 401/403 | The app identity is missing **Azure AI User** on the Foundry resource, or `foundryAccountName` points at the wrong resource. |
 | `/health` works but analysis calls fail | Check `FOUNDRY_PROJECT_ENDPOINT` and that `foundryAgentModel` matches a model deployment name in the project. |
