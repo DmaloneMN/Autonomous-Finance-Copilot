@@ -15,14 +15,14 @@ param searchSku = 'free'
 param imageTag = readEnvironmentVariable('IMAGE_TAG', 'latest')
 
 // Existing shared resources
-param acrName = '<your-acr-name>'
-param acrResourceGroup = '<acr-resource-group>'
-param foundryAccountName = '<your-foundry-resource-name>'
-param foundryResourceGroup = '<foundry-resource-group>'
-param foundryProjectEndpoint = 'https://<your-foundry-resource-name>.services.ai.azure.com/api/projects/<project>'
+param acrName = 'acrafcdmalone'
+param acrResourceGroup = 'rg-afc-shared'
+param foundryAccountName = 'dmalone132-2109-resource'
+param foundryResourceGroup = 'rg-afc-shared'
+param foundryProjectEndpoint = 'https://dmalone132-2109-resource.services.ai.azure.com/api/projects/dmalone132-2109/openai/v1/responses'
 param foundryAgentModel = 'gpt-4o'
 
 // Microsoft Fabric
-param fabricWorkspaceId = '<fabric-workspace-id>'
-param fabricLakehouseId = '<fabric-lakehouse-id>'
+param fabricWorkspaceId = '71f7cf68-eb6b-497a-a1ed-28d3f9b98b7e'
+param fabricLakehouseId = 'e574b13e-3480-498a-be2c-d0189a7d95e4'
 param adlsConnectionString = readEnvironmentVariable('ADLS_CONNECTION_STRING', '')
