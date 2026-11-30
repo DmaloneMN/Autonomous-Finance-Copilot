@@ -1,0 +1,64 @@
+name: Deploy environment
+
+# Reusable job called by deploy.yml once per environment.
+# Deploys infra/bicep/main.bicep with infra/bicep/parameters/<environment>.bicepparam,
+# then checks that /health responds.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: dev, staging or prod
+        required: true
+        type: string
+      image_tag:
+        description: Container image tag (git SHA) already pushed to ACR
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Approval rules (e.g. required reviewers for prod) are set on the GitHub environment.
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.image_tag }}
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy infrastructure and app
+        id: deploy
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          ADLS_CONNECTION_STRING: ${{ secrets.ADLS_CONNECTION_STRING }}
+        run: |
+          url=$(az deployment group create \
+            --resource-group "rg-afc-${{ inputs.environment }}" \
+            --name "afc-${{ inputs.environment }}-${{ github.run_number }}" \
+            --template-file infra/bicep/main.bicep \
+            --parameters "infra/bicep/parameters/${{ inputs.environment }}.bicepparam" \
+            --query properties.outputs.containerAppUrl.value \
+            --output tsv)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test /health
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "${{ steps.deploy.outputs.url }}/health"; then
+              echo; echo "Healthy"; exit 0
+            fi
+            echo "Waiting for app ($i/20)..."; sleep 15
+          done
+          echo "App did not become healthy" >&2
+          exit 1

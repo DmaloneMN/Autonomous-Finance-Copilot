@@ -26,7 +26,8 @@ Evaluate supplier concentration, vendor spend patterns, and procurement risk ind
 
 ANOMALY_DETECTION_INSTRUCTIONS = """
 You are the Anomaly Detection Agent.
-Identify unusual financial activity, suspicious spikes, and outlier behavior in transactions or categories.
+Identify unusual financial activity, suspicious spikes, and outlier behavior
+in transactions or categories.
 """.strip()
 
 EXECUTIVE_SUMMARY_INSTRUCTIONS = """

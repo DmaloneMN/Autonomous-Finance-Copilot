@@ -1,4 +1,4 @@
-.PHONY: install dev lint test build run clean
+.PHONY: install pre-commit lint format test test-unit test-integration build run run-dev clean
 
 install:
 	pip install -e .[dev]
@@ -26,7 +26,7 @@ build:
 	docker build -t autonomous-finance-copilot:latest .
 
 run:
-	docker-compose up --build
+	docker compose up --build
 
 run-dev:
 	uvicorn src.main:app --reload --port 8000

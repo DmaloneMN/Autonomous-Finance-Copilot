@@ -29,6 +29,14 @@ jobs:
       - name: Type-check with mypy
         run: mypy src
 
+      - name: Validate Bicep templates
+        run: |
+          az bicep install
+          az bicep build --file infra/bicep/main.bicep --stdout > /dev/null
+          for f in infra/bicep/parameters/*.bicepparam; do
+            az bicep build-params --file "$f" --stdout > /dev/null
+          done
+
       - name: Run tests with coverage
         run: pytest --cov=src --cov-report=xml
 

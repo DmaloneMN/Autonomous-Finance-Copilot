@@ -12,12 +12,16 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     app_secret_key: str = Field("change-me-in-production", alias="APP_SECRET_KEY")
     log_level: str = Field("INFO", alias="APP_LOG_LEVEL")
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"], alias="CORS_ORIGINS")
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000"], alias="CORS_ORIGINS"
+    )
 
     azure_openai_endpoint: str = Field("", alias="AZURE_OPENAI_ENDPOINT")
     azure_openai_api_key: str = Field("", alias="AZURE_OPENAI_API_KEY")
     azure_openai_deployment_chat: str = Field("gpt-4o", alias="AZURE_OPENAI_DEPLOYMENT_CHAT")
-    azure_openai_deployment_embedding: str = Field("text-embedding-3-large", alias="AZURE_OPENAI_DEPLOYMENT_EMBEDDING")
+    azure_openai_deployment_embedding: str = Field(
+        "text-embedding-3-large", alias="AZURE_OPENAI_DEPLOYMENT_EMBEDDING"
+    )
     azure_openai_api_version: str = Field("2024-05-01-preview", alias="AZURE_OPENAI_API_VERSION")
 
     foundry_project_endpoint: str = Field("", alias="FOUNDRY_PROJECT_ENDPOINT")

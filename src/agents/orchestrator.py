@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable
+from typing import Any
 
 from src.agents.anomaly_detection import AnomalyDetectionAgent
 from src.agents.base import BaseAgent
@@ -11,8 +12,8 @@ from src.agents.contracts import AgentContext, AgentResult
 from src.agents.executive_summary import ExecutiveSummaryAgent
 from src.agents.forecast import ForecastAgent
 from src.agents.instructions import ORCHESTRATOR_INSTRUCTIONS
-from src.agents.vendor_analysis import VendorAnalysisAgent
 from src.agents.variance_analysis import VarianceAnalysisAgent
+from src.agents.vendor_analysis import VendorAnalysisAgent
 from src.evaluation.scorer import EvaluationScorer
 from src.services.foundry_agent_service import FoundryAgentService
 
@@ -30,7 +31,10 @@ class OrchestratorAgent(BaseAgent):
         self.executive_agent = ExecutiveSummaryAgent(foundry_service)
         self.scorer = EvaluationScorer()
 
-    async def run(self, query: str, fiscal_period: str, inputs: dict) -> dict:
+    async def analyze(
+        self, query: str, fiscal_period: str, inputs: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Run the full multi-agent analysis and return the API response payload."""
         trace_id = str(uuid.uuid4())
         context = AgentContext(
             fiscal_period=fiscal_period,
@@ -72,8 +76,9 @@ class OrchestratorAgent(BaseAgent):
             results.append(await agent.run(context))
         return results
 
-    async def run_agent(self, context: AgentContext) -> AgentResult:
-        result = await self.run(context.query, context.fiscal_period, context.inputs)
+    async def run(self, context: AgentContext) -> AgentResult:
+        """BaseAgent interface: run the analysis for an existing shared context."""
+        result = await self.analyze(context.query, context.fiscal_period, context.inputs)
         return AgentResult(
             agent_name=self.agent_name,
             summary=result["summary"],
@@ -81,7 +86,7 @@ class OrchestratorAgent(BaseAgent):
             artifacts=result["agent_outputs"],
         )
 
-    def _serialize_result(self, result: AgentResult) -> dict:
+    def _serialize_result(self, result: AgentResult) -> dict[str, Any]:
         return {
             "summary": result.summary,
             "metrics": result.metrics,

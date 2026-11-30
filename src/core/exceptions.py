@@ -18,7 +18,9 @@ class SearchIndexError(Exception):
     """Raised when Azure AI Search queries or index operations fail."""
 
 
-async def agent_error_handler(request: Request, exc: AgentError) -> JSONResponse:
+async def agent_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, AgentError):
+        return await generic_error_handler(request, exc)
     del request
     return JSONResponse(
         status_code=500,

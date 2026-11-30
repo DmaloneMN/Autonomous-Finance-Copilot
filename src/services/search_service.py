@@ -1,4 +1,6 @@
 """Azure AI Search service for finance knowledge retrieval."""
+from typing import Any
+
 from azure.core.credentials import AzureKeyCredential
 from azure.search.documents import SearchClient
 
@@ -13,6 +15,6 @@ class SearchService:
             credential=AzureKeyCredential(settings.azure_search_api_key),
         )
 
-    def search(self, query: str, top: int = 5) -> list[dict]:
+    def search(self, query: str, top: int = 5) -> list[dict[str, Any]]:
         results = self.client.search(search_text=query, top=top)
         return [dict(result) for result in results]

@@ -308,6 +308,40 @@ Deploy a reusable enterprise architecture pattern for intelligent finance applic
 
 ---
 
+## Getting Started
+
+### Run locally
+
+```bash
+cp .env.example .env    # set FOUNDRY_PROJECT_ENDPOINT and FOUNDRY_AGENT_MODEL
+make install            # install the app and dev tools
+az login                # local sign-in for Microsoft Foundry
+make run-dev            # API docs at http://localhost:8000/docs
+```
+
+Run `make lint` and `make test` before pushing; CI runs the same checks.
+
+### Deploy to Azure
+
+Every push to `main` runs CI, then builds the image in Azure Container Registry and deploys
+to **dev → staging → prod** on Azure Container Apps. Prod waits for approval. The app uses a
+managed identity for Foundry, Key Vault and the registry, and GitHub Actions signs in to Azure
+with OIDC, so no passwords are stored in GitHub.
+
+One-time setup (resource groups, registry, Foundry project, GitHub environments and
+variables) is covered step by step in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+
+| Path | Purpose |
+|---|---|
+| `Dockerfile`, `docker-compose.yml` | Container image and local stack (API, Prometheus, Grafana) |
+| `infra/bicep/main.bicep` | Azure resources for one environment |
+| `infra/bicep/modules/` | Role assignments on the shared registry and Foundry resource |
+| `infra/bicep/parameters/` | Per-environment settings (`dev`, `staging`, `prod`) |
+| `.github/workflows/ci.yml` | Lint, type-check, Bicep validation, tests |
+| `.github/workflows/deploy.yml` | Build and deploy pipeline |
+
+---
+
 ## Roadmap
 
 ### Current
