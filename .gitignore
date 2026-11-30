@@ -39,3 +39,8 @@ data/gold/*
 *.tfstate
 *.tfstate.backup
 *.tfvars
+
+# Patch/delivery files
+*.patch
+repo-cleanup-files/
+repo-cleanup-files.zip

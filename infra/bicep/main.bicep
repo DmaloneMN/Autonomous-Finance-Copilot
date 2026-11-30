@@ -20,7 +20,7 @@ param environmentName string
 @description('Location for all resources.')
 param location string = resourceGroup().location
 
-@description('Minimum Container App replicas.')
+@description('Minimum Container App replicas. 0 lets the app scale to zero when idle.')
 @minValue(0)
 param minReplicas int = 1
 
@@ -52,8 +52,8 @@ param foundryProjectEndpoint string
 param foundryAgentModel string = 'gpt-4o'
 
 // ── Azure AI Search ───────────────────────────────────────────────────────────
-@description('Azure AI Search SKU. basic is enough for dev; standard for production load.')
-@allowed(['basic', 'standard', 'standard2'])
+@description('Azure AI Search SKU. free (one per subscription, 50 MB) suits dev; basic or standard for real load.')
+@allowed(['free', 'basic', 'standard', 'standard2'])
 param searchSku string = 'basic'
 
 @description('Name of the finance knowledge index.')

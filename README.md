@@ -324,7 +324,8 @@ Run `make lint` and `make test` before pushing; CI runs the same checks.
 ### Deploy to Azure
 
 Every push to `main` runs CI, then builds the image in Azure Container Registry and deploys
-to **dev → staging → prod** on Azure Container Apps. Prod waits for approval. The app uses a
+to **dev** on Azure Container Apps. Staging and prod are deployed manually from the Actions tab,
+and prod waits for approval. The app uses a
 managed identity for Foundry, Key Vault and the registry, and GitHub Actions signs in to Azure
 with OIDC, so no passwords are stored in GitHub.
 

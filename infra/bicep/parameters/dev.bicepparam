@@ -4,9 +4,12 @@
 using '../main.bicep'
 
 param environmentName = 'dev'
-param minReplicas = 1
+// Scale to zero when idle: near-free, but the first request after a quiet
+// period takes ~10-30 seconds while the app starts.
+param minReplicas = 0
 param maxReplicas = 2
-param searchSku = 'basic'
+// Free tier: $0, 50 MB, one per subscription. Switch to 'basic' (~$74/month) if you outgrow it.
+param searchSku = 'free'
 
 // Set by the deploy workflow to the git commit SHA.
 param imageTag = readEnvironmentVariable('IMAGE_TAG', 'latest')

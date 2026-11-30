@@ -32,9 +32,13 @@ Environments, one resource group each:
 
 | Environment | Resource group | Replicas | Search SKU | Deploys |
 |---|---|---|---|---|
-| dev | `rg-afc-dev` | 1–2 | basic | Automatically after CI passes on `main` |
-| staging | `rg-afc-staging` | 2–4 | basic | Automatically after dev succeeds |
-| prod | `rg-afc-prod` | 3–6 | standard | After a reviewer approves |
+| dev | `rg-afc-dev` | 0–2 (scales to zero) | free | Automatically after CI passes on `main` |
+| staging | `rg-afc-staging` | 2–4 | basic | Manually, from the Actions tab |
+| prod | `rg-afc-prod` | 3–6 | standard | Manually, then a reviewer approves |
+
+**Only using dev?** In steps 2.1 and 2.3, create and grant only `rg-afc-dev` (plus the shared
+group), and in step 3 create only the `build` and `dev` environments. Add the others when
+you need them.
 
 ---
 
@@ -176,10 +180,12 @@ Push to `main`. The pipeline then:
 2. **Deploy** (`.github/workflows/deploy.yml`), only if CI passed:
    1. builds the image in ACR, tagged with the commit SHA
    2. deploys **dev**, then checks `/health`
-   3. deploys **staging**, then checks `/health`
-   4. waits for approval, then deploys **prod**
 
-You can also start a deploy manually: **Actions → Deploy → Run workflow**.
+Staging and prod never deploy automatically. To deploy one, go to **Actions → Deploy → Run
+workflow**, pick the environment, and run it. Prod then waits for a reviewer to approve.
+
+Dev scales to zero when idle, so the first request after a quiet period takes about
+10–30 seconds while the app starts.
 
 The app URL is printed in each deploy job's summary. To find it later:
 

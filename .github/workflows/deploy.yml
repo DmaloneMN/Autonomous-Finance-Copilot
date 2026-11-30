@@ -1,24 +1,32 @@
 name: Deploy
 
-# Runs after CI passes on main, or manually from the Actions tab.
-# Flow: build image in ACR -> dev -> staging -> prod (prod waits for approval).
+# Automatic: after CI passes on main, build the image and deploy to dev.
+# Manual:    Actions -> Deploy -> Run workflow, then pick dev, staging or prod.
+#            Prod also waits for approval on the "prod" GitHub environment.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        required: true
+        default: dev
+        type: choice
+        options: [dev, staging, prod]
 
 permissions:
   contents: read
   id-token: write # GitHub OIDC sign-in to Azure, no stored passwords
 
 concurrency:
-  group: deploy
+  group: deploy-${{ inputs.environment || 'dev' }}
   cancel-in-progress: false
 
 env:
-  # The commit CI tested (workflow_run) or the current commit (manual run).
+  # The commit CI tested (automatic run) or the selected branch's commit (manual run).
   GIT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
@@ -47,26 +55,10 @@ jobs:
             --image "autonomous-finance-copilot:${GIT_SHA}" \
             .
 
-  deploy-dev:
+  deploy:
     needs: build
     uses: ./.github/workflows/deploy-environment.yml
     with:
-      environment: dev
-      image_tag: ${{ needs.build.outputs.image_tag }}
-    secrets: inherit
-
-  deploy-staging:
-    needs: [build, deploy-dev]
-    uses: ./.github/workflows/deploy-environment.yml
-    with:
-      environment: staging
-      image_tag: ${{ needs.build.outputs.image_tag }}
-    secrets: inherit
-
-  deploy-prod:
-    needs: [build, deploy-staging]
-    uses: ./.github/workflows/deploy-environment.yml
-    with:
-      environment: prod
+      environment: ${{ inputs.environment || 'dev' }}
       image_tag: ${{ needs.build.outputs.image_tag }}
     secrets: inherit

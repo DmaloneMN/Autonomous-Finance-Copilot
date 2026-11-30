@@ -1,9 +1,0 @@
-# Prometheus scrape config used by docker-compose.yml.
-global:
-  scrape_interval: 15s
-
-scrape_configs:
-  - job_name: autonomous-finance-copilot
-    metrics_path: /metrics/
-    static_configs:
-      - targets: ["api:8000"]
