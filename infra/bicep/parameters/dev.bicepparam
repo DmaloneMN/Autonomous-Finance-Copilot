@@ -18,7 +18,7 @@ param imageTag = readEnvironmentVariable('IMAGE_TAG', 'latest')
 param acrName = 'acrafcdmalone'
 param acrResourceGroup = 'rg-afc-shared'
 param foundryAccountName = 'dmalone132-2109-resource'
-param foundryResourceGroup = 'rg-afc-shared'
+param foundryResourceGroup = 'rg-dmalone132-2100'
 param foundryProjectEndpoint = 'https://dmalone132-2109-resource.services.ai.azure.com/api/projects/dmalone132-2109'
 param foundryAgentModel = 'gpt-4o'
 
