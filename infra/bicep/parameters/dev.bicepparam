@@ -4,6 +4,7 @@
 using '../main.bicep'
 
 param environmentName = 'dev'
+param location = 'eastus'
 // Scale to zero when idle: near-free, but the first request after a quiet
 // period takes ~10-30 seconds while the app starts.
 param minReplicas = 0

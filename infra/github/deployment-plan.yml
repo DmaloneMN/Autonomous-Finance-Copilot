@@ -8,7 +8,7 @@ project: autonomous-finance-copilot
 environments:
   dev:
     resource_group: rg-afc-dev
-    region: eastus2
+    region: eastus
     container_app_name: ca-afc-dev
     min_replicas: 0      # scales to zero when idle
     max_replicas: 2
