@@ -340,6 +340,9 @@ variables) is covered step by step in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 | `infra/bicep/parameters/` | Per-environment settings (`dev`, `staging`, `prod`) |
 | `.github/workflows/ci.yml` | Lint, type-check, Bicep validation, tests |
 | `.github/workflows/deploy.yml` | Build and deploy pipeline |
+| `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md` | Project guidance for AI coding assistants |
+| `.github/skills/` | Assistant skills: `deploy-dev`, `debug-failed-deploy`, `add-finance-agent` |
+| `.mcp.json` | MCP servers for assistants: Azure MCP Server and Microsoft Learn |
 
 ---
 

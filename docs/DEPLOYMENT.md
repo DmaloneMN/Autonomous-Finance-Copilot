@@ -104,8 +104,17 @@ project, and deploy a chat model such as `gpt-4o`. Note:
 
 ### 2.3 Identity for GitHub Actions (OIDC, no stored secrets)
 
+GitHub repositories created after July 15, 2026 identify themselves to Azure with an
+**immutable subject** that includes numeric owner and repository IDs. This repo's subject is
+`repo:DmaloneMN@87717617/Autonomous-Finance-Copilot@1304449469:environment:<env>`. For a fork
+or another repo, find the IDs at `https://api.github.com/repos/<owner>/<repo>` (the top-level
+`id` is the repo ID; `owner.id` is the owner ID), or copy the subject from a failed Azure login log.
+
+In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first so `/subscriptions/...` paths
+aren't rewritten. Azure Cloud Shell doesn't need it.
+
 ```bash
-REPO=DmaloneMN/Autonomous-Finance-Copilot
+PREFIX='repo:DmaloneMN@87717617/Autonomous-Finance-Copilot@1304449469'
 SUB_ID=$(az account show --query id -o tsv)
 
 APP_ID=$(az ad app create --display-name afc-github-deploy --query appId -o tsv)
@@ -116,7 +125,7 @@ for env in build dev staging prod; do
   az ad app federated-credential create --id $APP_ID --parameters "{
     \"name\": \"github-$env\",
     \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:$REPO:environment:$env\",
+    \"subject\": \"$PREFIX:environment:$env\",
     \"audiences\": [\"api://AzureADTokenExchange\"]
   }"
 done
@@ -131,7 +140,9 @@ done
 az role assignment create --assignee $APP_ID --role Owner \
   --scope /subscriptions/$SUB_ID/resourceGroups/rg-afc-shared
 
-# Grant the app identity access to Foundry
+# Let the deploy grant the app identity access to Foundry. Foundry can live in its own
+# resource group (this repo's is rg-dmalone132-2100); use that group here and as
+# foundryResourceGroup in the .bicepparam files.
 az role assignment create --assignee $APP_ID --role "Role Based Access Control Administrator" \
   --scope /subscriptions/$SUB_ID/resourceGroups/<foundry-resource-group>
 ```
@@ -212,7 +223,7 @@ IMAGE_TAG=$TAG az deployment group create \
 | Symptom | Likely cause |
 |---|---|
 | Deploy fails with `AuthorizationFailed` on a role assignment | The GitHub identity lacks Owner / RBAC Administrator on that resource group (step 2.3). |
-| Azure login fails with `AADSTS70021` | The federated credential's subject doesn't match. It must be `repo:<owner>/<repo>:environment:<env>`, matching the GitHub environment names exactly. |
+| Azure login fails with `AADSTS700213` or `AADSTS70021` | The federated credential's subject doesn't match the token. Copy the subject from the error (it uses the immutable `repo:<owner>@<id>/<repo>@<id>:environment:<env>` format) and update the credential; see step 2.3 and `.github/skills/debug-failed-deploy`. |
 | New revision fails to pull the image or read secrets right after the first deploy | Role assignments can take a few minutes to take effect. Re-run the deploy job. |
 | Agent calls return 401/403 | The app identity is missing **Azure AI User** on the Foundry resource, or `foundryAccountName` points at the wrong resource. |
 | `/health` works but analysis calls fail | Check `FOUNDRY_PROJECT_ENDPOINT` and that `foundryAgentModel` matches a model deployment name in the project. |
