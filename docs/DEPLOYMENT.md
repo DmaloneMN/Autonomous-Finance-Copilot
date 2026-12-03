@@ -156,6 +156,11 @@ Edit `infra/bicep/parameters/dev.bicepparam`, `staging.bicepparam` and `prod.bic
 replacing every `<placeholder>` with your ACR, Foundry and Fabric values. These files hold
 no secrets; the ADLS connection string comes from a GitHub secret at deploy time.
 
+Dev overrides the resource group location with `eastus` in its parameter file; staging and
+prod default to their resource group's location. Verify regional capacity before deploying.
+Existing resources from a previous deployment may not support changing location in place;
+plan a migration or recreation before switching regions, preserving any needed data.
+
 ---
 
 ## 3. One-time GitHub setup

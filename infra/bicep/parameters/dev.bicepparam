@@ -4,6 +4,7 @@
 using '../main.bicep'
 
 param environmentName = 'dev'
+param location = 'eastus'
 // Scale to zero when idle: near-free, but the first request after a quiet
 // period takes ~10-30 seconds while the app starts.
 param minReplicas = 0
@@ -18,8 +19,8 @@ param imageTag = readEnvironmentVariable('IMAGE_TAG', 'latest')
 param acrName = 'acrafcdmalone'
 param acrResourceGroup = 'rg-afc-shared'
 param foundryAccountName = 'dmalone132-2109-resource'
-param foundryResourceGroup = 'rg-afc-shared'
-param foundryProjectEndpoint = 'https://dmalone132-2109-resource.services.ai.azure.com/api/projects/dmalone132-2109/openai/v1/responses'
+param foundryResourceGroup = 'rg-dmalone132-2100'
+param foundryProjectEndpoint = 'https://dmalone132-2109-resource.services.ai.azure.com/api/projects/dmalone132-2109'
 param foundryAgentModel = 'gpt-4o'
 
 // Microsoft Fabric
