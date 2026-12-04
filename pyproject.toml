@@ -27,6 +27,10 @@ dependencies = [
     "structlog>=24.1.0",
     "prometheus-client>=0.20.0",
     "python-dotenv>=1.0.1",
+    # FastAPI 0.165+ calls opentelemetry._logs.get_logger with arguments that
+    # opentelemetry-api 1.46.0 no longer accepts, so every request returns 500.
+    # Remove this cap once a FastAPI release supports 1.46+.
+    "opentelemetry-api>=1.44,<1.46",
 ]
 
 [project.optional-dependencies]

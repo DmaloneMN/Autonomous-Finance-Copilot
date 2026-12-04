@@ -21,7 +21,8 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        # -c requirements.lock: test the exact versions the Docker image ships
+        run: pip install -e ".[dev]" -c requirements.lock
 
       - name: Lint with ruff
         run: ruff check .

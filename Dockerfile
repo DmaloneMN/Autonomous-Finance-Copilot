@@ -1,6 +1,7 @@
 # ── Build stage ───────────────────────────────────────────────────────────────
-# Installs only the runtime dependencies from pyproject.toml into a virtualenv.
-# Dev tools (pytest, ruff, mypy) stay out of the production image.
+# Installs the exact runtime versions pinned in requirements.lock into a virtualenv, so a
+# rebuild never picks up a new library release by surprise. Dev tools stay out of the image.
+# Regenerate the lock with `make lock` after changing dependencies in pyproject.toml.
 FROM python:3.11-slim AS builder
 
 WORKDIR /app
@@ -11,10 +12,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-COPY pyproject.toml ./
-RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > requirements.txt \
-    && pip install --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt
+COPY requirements.lock ./
+RUN pip install --upgrade pip \
+    && pip install --no-cache-dir -r requirements.lock
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM python:3.11-slim AS runtime

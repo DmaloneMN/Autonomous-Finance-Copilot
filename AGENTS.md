@@ -19,6 +19,7 @@ to Azure Container Apps by GitHub Actions.
 | Tests (same as CI) | `make test` |
 | Run locally | `az login`, then `make run-dev` (API docs at http://localhost:8000/docs) |
 | Validate Bicep | `az bicep build --file infra/bicep/main.bicep` |
+| Re-pin dependencies | `make lock` (after editing dependencies in `pyproject.toml`; needs `uv`) |
 
 Run `make lint` and `make test` before finishing any change. CI fails on any ruff or mypy error
 (mypy runs in strict mode).
@@ -37,6 +38,10 @@ Run `make lint` and `make test` before finishing any change. CI fails on any ruf
 | `.github/skills/` | Step-by-step skills for common tasks in this repo (see below) |
 
 ## Conventions
+
+- **Dependencies are pinned in `requirements.lock`.** The Docker image installs exactly those
+  versions and CI tests against them. After changing `pyproject.toml`, run `make lock` and commit
+  both files. Never build the image from unpinned dependencies.
 
 - Python 3.11, async everywhere in request paths. Use `azure.ai.projects.aio` and
   `azure.identity.aio`, never the sync clients, inside the app.

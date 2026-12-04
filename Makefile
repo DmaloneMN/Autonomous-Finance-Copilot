@@ -1,7 +1,7 @@
-.PHONY: install pre-commit lint format test test-unit test-integration build run run-dev clean
+.PHONY: lock install pre-commit lint format test test-unit test-integration build run run-dev clean
 
 install:
-	pip install -e .[dev]
+	pip install -e .[dev] -c requirements.lock
 
 pre-commit:
 	pre-commit install
@@ -35,3 +35,7 @@ clean:
 	find . -type d -name __pycache__ -exec rm -rf {} +
 	find . -name '*.pyc' -delete
 	rm -rf dist/ build/ .coverage coverage.xml htmlcov/
+
+# Re-pin exact dependency versions after editing pyproject.toml (needs uv: pip install uv)
+lock:
+	uv pip compile pyproject.toml --python-version 3.11 -o requirements.lock
