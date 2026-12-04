@@ -24,6 +24,9 @@ class AnalysisResponse(BaseModel):
     summary: str
     agent_outputs: dict[str, Any]
     evaluation: dict[str, Any]
+    knowledge_sources: list[dict[str, Any]] = Field(
+        default_factory=list, description="Knowledge-base passages the agents were given"
+    )
 
 
 @router.post("/run", response_model=AnalysisResponse)

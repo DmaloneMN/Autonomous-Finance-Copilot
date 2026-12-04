@@ -9,7 +9,7 @@ from prometheus_client import make_asgi_app
 
 from src.api.v1.router import api_router
 from src.config import settings
-from src.core.deps import get_foundry_service
+from src.core.deps import get_foundry_service, get_search_service
 from src.core.exceptions import AgentError, agent_error_handler, generic_error_handler
 from src.core.logging import configure_logging
 from src.core.middleware import RequestLoggingMiddleware, RequestTracingMiddleware
@@ -24,6 +24,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     log.info("startup", env=settings.app_env, version=settings.app_version)
     yield
     await get_foundry_service().close()
+    await get_search_service().close()
     log.info("shutdown")
 
 

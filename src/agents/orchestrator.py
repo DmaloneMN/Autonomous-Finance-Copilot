@@ -1,6 +1,7 @@
 """Orchestrator Agent coordinating all specialist agents."""
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Iterable
 from typing import Any
@@ -16,13 +17,23 @@ from src.agents.variance_analysis import VarianceAnalysisAgent
 from src.agents.vendor_analysis import VendorAnalysisAgent
 from src.evaluation.scorer import EvaluationScorer
 from src.services.foundry_agent_service import FoundryAgentService
+from src.services.search_service import SearchService
+
+logger = logging.getLogger(__name__)
+
+KNOWLEDGE_TOP_K = 5
 
 
 class OrchestratorAgent(BaseAgent):
     agent_name = "orchestrator-agent"
 
-    def __init__(self, foundry_service: FoundryAgentService) -> None:
+    def __init__(
+        self,
+        foundry_service: FoundryAgentService,
+        search_service: SearchService | None = None,
+    ) -> None:
         super().__init__(foundry_service)
+        self.search_service = search_service
         self.variance_agent = VarianceAnalysisAgent(foundry_service)
         self.budget_agent = BudgetAgent(foundry_service)
         self.forecast_agent = ForecastAgent(foundry_service)
@@ -36,6 +47,9 @@ class OrchestratorAgent(BaseAgent):
     ) -> dict[str, Any]:
         """Run the full multi-agent analysis and return the API response payload."""
         trace_id = str(uuid.uuid4())
+        knowledge = await self._retrieve_knowledge(query)
+        if knowledge:
+            inputs = {**inputs, "knowledge": knowledge}
         context = AgentContext(
             fiscal_period=fiscal_period,
             query=query,
@@ -61,7 +75,21 @@ class OrchestratorAgent(BaseAgent):
                 **{result.agent_name: self._serialize_result(result) for result in all_results},
             },
             "evaluation": evaluation,
+            "knowledge_sources": [
+                {key: doc.get(key) for key in ("id", "title", "category", "source")}
+                for doc in knowledge
+            ],
         }
+
+    async def _retrieve_knowledge(self, query: str) -> list[dict[str, Any]]:
+        """Fetch relevant policy and reference passages; never fail the analysis over it."""
+        if self.search_service is None or not self.search_service.configured:
+            return []
+        try:
+            return await self.search_service.search(query, top=KNOWLEDGE_TOP_K)
+        except Exception:  # noqa: BLE001
+            logger.exception("knowledge_retrieval_failed")
+            return []
 
     async def _run_specialists(self, context: AgentContext) -> list[AgentResult]:
         agents: Iterable[BaseAgent] = [
