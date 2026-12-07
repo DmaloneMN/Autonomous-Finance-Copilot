@@ -1,4 +1,5 @@
 """Anomaly Detection Agent implementation."""
+from src.agents import metrics
 from src.agents.base import BaseAgent
 from src.agents.contracts import AgentContext, AgentResult
 from src.agents.instructions import ANOMALY_DETECTION_INSTRUCTIONS
@@ -16,7 +17,7 @@ class AnomalyDetectionAgent(BaseAgent):
         )
         return AgentResult(
             agent_name=self.agent_name,
-            summary=f"Anomaly scan completed for {context.fiscal_period}.",
-            metrics={"anomalies_detected": 3},
+            summary=response["response"]["message"],
+            metrics=metrics.anomaly(context.inputs.get("financial_data")),
             artifacts={"foundry_response": response},
         )

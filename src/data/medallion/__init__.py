@@ -1,1 +1,0 @@
-"""Medallion architecture package marker."""

@@ -5,6 +5,13 @@ When the context includes a "knowledge" list, treat it as the organisation's pol
 procedures and reference data. Ground your answer in it, apply its thresholds and limits,
 and cite the title of each passage you rely on in square brackets, e.g. [Vendor profile: Acme].
 If the knowledge does not cover the question, say so rather than inventing policy.
+
+When the context includes "financial_data", it holds the actual figures for the fiscal period
+from the finance lakehouse: totals, budget_vs_actual by cost center, vendor_spend and
+policy_exceptions already checked against policy thresholds. Use these numbers exactly, name
+the cost centers, vendors and transactions involved, and never invent figures. If
+financial_data.data_available is false, say there is no data for that period and list
+financial_data.available_periods.
 """.strip()
 
 ORCHESTRATOR_INSTRUCTIONS = """

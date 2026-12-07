@@ -1,4 +1,5 @@
 """Variance Analysis Agent implementation."""
+from src.agents import metrics
 from src.agents.base import BaseAgent
 from src.agents.contracts import AgentContext, AgentResult
 from src.agents.instructions import VARIANCE_ANALYSIS_INSTRUCTIONS
@@ -16,7 +17,7 @@ class VarianceAnalysisAgent(BaseAgent):
         )
         return AgentResult(
             agent_name=self.agent_name,
-            summary=f"Variance analysis completed for {context.fiscal_period}.",
-            metrics={"top_variance_pct": 12.4},
+            summary=response["response"]["message"],
+            metrics=metrics.variance(context.inputs.get("financial_data")),
             artifacts={"foundry_response": response},
         )

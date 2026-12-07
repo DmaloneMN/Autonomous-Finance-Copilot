@@ -1,4 +1,5 @@
 """Budget Agent implementation."""
+from src.agents import metrics
 from src.agents.base import BaseAgent
 from src.agents.contracts import AgentContext, AgentResult
 from src.agents.instructions import BUDGET_INSTRUCTIONS
@@ -16,7 +17,7 @@ class BudgetAgent(BaseAgent):
         )
         return AgentResult(
             agent_name=self.agent_name,
-            summary=f"Budget utilization reviewed for {context.fiscal_period}.",
-            metrics={"budget_consumed_pct": 76.8},
+            summary=response["response"]["message"],
+            metrics=metrics.budget(context.inputs.get("financial_data")),
             artifacts={"foundry_response": response},
         )

@@ -1,4 +1,5 @@
 """Forecast Agent implementation."""
+from src.agents import metrics
 from src.agents.base import BaseAgent
 from src.agents.contracts import AgentContext, AgentResult
 from src.agents.instructions import FORECAST_INSTRUCTIONS
@@ -16,7 +17,7 @@ class ForecastAgent(BaseAgent):
         )
         return AgentResult(
             agent_name=self.agent_name,
-            summary=f"Forecast generated for {context.fiscal_period}.",
-            metrics={"forecast_margin_pct": 31.7},
+            summary=response["response"]["message"],
+            metrics=metrics.forecast(context.inputs.get("financial_data")),
             artifacts={"foundry_response": response},
         )

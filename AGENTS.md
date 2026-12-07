@@ -18,6 +18,7 @@ to Azure Container Apps by GitHub Actions.
 | Lint + type-check (same as CI) | `make lint` (runs `ruff check src tests` and `mypy src`) |
 | Tests (same as CI) | `make test` |
 | Run locally | `az login`, then `make run-dev` (API docs at http://localhost:8000/docs) |
+| Build a local lakehouse | `python -m src.lake.loader --local .lake` (then `LAKE_LOCAL_PATH=.lake`) |
 | Validate Bicep | `az bicep build --file infra/bicep/main.bicep` |
 | Re-pin dependencies | `make lock` (after editing dependencies in `pyproject.toml`; needs `uv`) |
 
@@ -30,7 +31,9 @@ Run `make lint` and `make test` before finishing any change. CI fails on any ruf
 |---|---|
 | `src/agents/` | One file per agent; `instructions.py` holds every agent's prompt; `orchestrator.py` wires them together |
 | `src/services/foundry_agent_service.py` | The only code that talks to Foundry: registers agent versions, calls the Responses API, retries |
-| `src/services/` | Azure AI Search, Fabric/ADLS and other service clients |
+| `src/services/` | Search (`search_service.py`), Gold-layer data for agents (`finance_data_service.py`) |
+| `src/lake/` | ADLS Gen2 lakehouse: `storage.py` (managed identity), `pipeline.py` (Bronze/Silver/Gold), `policy_rules.py` (thresholds), `loader.py` |
+| `src/knowledge/` | Search index definition and loader for `knowledge/*.md` and the sample CSVs |
 | `src/api/v1/endpoints/` | FastAPI routes; the main entry point is `POST /api/v1/agents/run` |
 | `tests/unit/` | Unit tests; Foundry is faked in `test_foundry_agent_service.py` (reuse `_service()`) |
 | `infra/bicep/` | `main.bicep`, `modules/` (cross-resource-group role assignments), `parameters/<env>.bicepparam` |
@@ -48,6 +51,8 @@ Run `make lint` and `make test` before finishing any change. CI fails on any ruf
 - Never call Foundry from an agent directly; go through `FoundryAgentService.run_agent`.
 - Tests must not need Azure credentials. Fake clients the way `tests/unit/test_foundry_agent_service.py` does.
 - Agent prompts go in `src/agents/instructions.py`, not inline in agent classes.
+- Agents report metrics computed from Gold data (`src/agents/metrics.py`), never hardcoded numbers.
+  Policy thresholds live in `src/lake/policy_rules.py` and must match `knowledge/*.md`.
 - No secrets in the repo. App secrets come from Key Vault via Bicep; CI uses GitHub OIDC with no
   stored passwords. `.env` is local only and git-ignored.
 

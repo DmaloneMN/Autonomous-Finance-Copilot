@@ -24,6 +24,9 @@ class AnalysisResponse(BaseModel):
     summary: str
     agent_outputs: dict[str, Any]
     evaluation: dict[str, Any]
+    financial_data: dict[str, Any] = Field(
+        default_factory=dict, description="Lakehouse figures the agents were given (overview)"
+    )
     knowledge_sources: list[dict[str, Any]] = Field(
         default_factory=list, description="Knowledge-base passages the agents were given"
     )

@@ -1,0 +1,10 @@
+fiscal_period,cost_center,cost_center_name,budget_type,budget_usd,owner
+2024-Q1,IT-001,Information Technology,operating,30000.00,Jane Smith
+2024-Q1,IT-001,Information Technology,capital,40000.00,Jane Smith
+2024-Q1,SALES-002,Sales,operating,4500.00,Bob Johnson
+2024-Q1,HR-003,People & Workplace,operating,16000.00,Alice Chen
+2024-Q1,ENGG-004,Engineering,operating,24000.00,Carlos Rivera
+2024-Q1,FIN-005,Finance,operating,55000.00,Maria Weber
+2024-Q1,OPS-006,Operations,operating,3500.00,Tom Bradley
+2024-Q1,MKTG-007,Marketing,operating,8000.00,Lisa Park
+2024-Q1,EXEC-008,Executive Office,operating,30000.00,David Moore

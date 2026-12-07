@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     adls_account_name: str = Field("", alias="ADLS_ACCOUNT_NAME")
     adls_container: str = Field("finance-lakehouse", alias="ADLS_CONTAINER")
     adls_connection_string: str = Field("", alias="ADLS_CONNECTION_STRING")
+    # Local folder for Delta tables when no ADLS account is set (development and tests).
+    lake_local_path: str = Field("", alias="LAKE_LOCAL_PATH")
+    # How long the app caches Gold-layer figures before re-reading the lake.
+    lake_cache_seconds: int = Field(300, alias="LAKE_CACHE_SECONDS")
 
 
 @lru_cache

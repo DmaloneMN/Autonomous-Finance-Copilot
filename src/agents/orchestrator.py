@@ -16,6 +16,7 @@ from src.agents.instructions import ORCHESTRATOR_INSTRUCTIONS
 from src.agents.variance_analysis import VarianceAnalysisAgent
 from src.agents.vendor_analysis import VendorAnalysisAgent
 from src.evaluation.scorer import EvaluationScorer
+from src.services.finance_data_service import FinanceDataService
 from src.services.foundry_agent_service import FoundryAgentService
 from src.services.search_service import SearchService
 
@@ -31,9 +32,11 @@ class OrchestratorAgent(BaseAgent):
         self,
         foundry_service: FoundryAgentService,
         search_service: SearchService | None = None,
+        finance_data: FinanceDataService | None = None,
     ) -> None:
         super().__init__(foundry_service)
         self.search_service = search_service
+        self.finance_data = finance_data
         self.variance_agent = VarianceAnalysisAgent(foundry_service)
         self.budget_agent = BudgetAgent(foundry_service)
         self.forecast_agent = ForecastAgent(foundry_service)
@@ -50,6 +53,9 @@ class OrchestratorAgent(BaseAgent):
         knowledge = await self._retrieve_knowledge(query)
         if knowledge:
             inputs = {**inputs, "knowledge": knowledge}
+        financial_data = await self._load_financial_data(fiscal_period)
+        if financial_data is not None:
+            inputs = {**inputs, "financial_data": financial_data}
         context = AgentContext(
             fiscal_period=fiscal_period,
             query=query,
@@ -75,11 +81,35 @@ class OrchestratorAgent(BaseAgent):
                 **{result.agent_name: self._serialize_result(result) for result in all_results},
             },
             "evaluation": evaluation,
+            "financial_data": self._data_overview(financial_data),
             "knowledge_sources": [
                 {key: doc.get(key) for key in ("id", "title", "category", "source")}
                 for doc in knowledge
             ],
         }
+
+    async def _load_financial_data(self, fiscal_period: str) -> dict[str, Any] | None:
+        """Fetch Gold-layer figures for the period; never fail the analysis over it."""
+        if self.finance_data is None or not self.finance_data.configured:
+            return None
+        try:
+            return await self.finance_data.snapshot(fiscal_period)
+        except Exception:  # noqa: BLE001
+            logger.exception("financial_data_load_failed")
+            return None
+
+    @staticmethod
+    def _data_overview(financial_data: dict[str, Any] | None) -> dict[str, Any]:
+        if financial_data is None:
+            return {"source": None, "data_available": False}
+        overview: dict[str, Any] = {
+            "source": "lakehouse",
+            "data_available": financial_data.get("data_available", False),
+        }
+        for key in ("totals", "exception_counts", "available_periods"):
+            if key in financial_data:
+                overview[key] = financial_data[key]
+        return overview
 
     async def _retrieve_knowledge(self, query: str) -> list[dict[str, Any]]:
         """Fetch relevant policy and reference passages; never fail the analysis over it."""

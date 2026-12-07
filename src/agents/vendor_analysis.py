@@ -1,4 +1,5 @@
 """Vendor Analysis Agent implementation."""
+from src.agents import metrics
 from src.agents.base import BaseAgent
 from src.agents.contracts import AgentContext, AgentResult
 from src.agents.instructions import VENDOR_ANALYSIS_INSTRUCTIONS
@@ -16,7 +17,7 @@ class VendorAnalysisAgent(BaseAgent):
         )
         return AgentResult(
             agent_name=self.agent_name,
-            summary=f"Vendor analysis completed for {context.fiscal_period}.",
-            metrics={"high_risk_vendors": 2},
+            summary=response["response"]["message"],
+            metrics=metrics.vendor(context.inputs.get("financial_data")),
             artifacts={"foundry_response": response},
         )

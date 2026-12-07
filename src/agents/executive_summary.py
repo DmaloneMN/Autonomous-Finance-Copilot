@@ -16,7 +16,7 @@ class ExecutiveSummaryAgent(BaseAgent):
         )
         return AgentResult(
             agent_name=self.agent_name,
-            summary=f"Executive summary prepared for {context.fiscal_period}.",
+            summary=response["response"]["message"],
             metrics={"narrative_confidence": 0.92},
             artifacts={"foundry_response": response},
         )

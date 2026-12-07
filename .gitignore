@@ -44,3 +44,6 @@ data/gold/*
 *.patch
 repo-cleanup-files/
 repo-cleanup-files.zip
+
+# Local lakehouse built by src.lake.loader --local
+.lake/
