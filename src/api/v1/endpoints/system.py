@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 
 from src.config import settings
 from src.core.deps import get_finance_data_service, get_search_service
+from src.core.identity import LOGOUT_URL, User, current_user
 from src.services.finance_data_service import FinanceDataService
 from src.services.search_service import SearchService
 
@@ -18,6 +19,7 @@ router = APIRouter()
 async def system_status(
     search: Annotated[SearchService, Depends(get_search_service)],
     finance_data: Annotated[FinanceDataService, Depends(get_finance_data_service)],
+    user: Annotated[User | None, Depends(current_user)],
 ) -> dict[str, Any]:
     lakehouse: dict[str, Any] = {"configured": finance_data.configured, "periods": []}
     if finance_data.configured:
@@ -40,4 +42,6 @@ async def system_status(
             "index": search.index_name,
         },
         "lakehouse": lakehouse,
+        "user": user.public() if user else None,
+        "logout_url": LOGOUT_URL if user else None,
     }

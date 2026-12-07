@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     # How long the app caches Gold-layer figures before re-reading the lake.
     lake_cache_seconds: int = Field(300, alias="LAKE_CACHE_SECONDS")
 
+    # How many specialist agents may call the model at once.
+    agent_concurrency: int = Field(5, alias="AGENT_CONCURRENCY")
+    # Model prices for the cost estimate shown per run, in USD per 1,000 tokens.
+    # Defaults: gpt-4o Global Standard. Check your deployment's actual price.
+    model_price_input_per_1k: float = Field(0.0025, alias="MODEL_PRICE_INPUT_PER_1K")
+    model_price_output_per_1k: float = Field(0.01, alias="MODEL_PRICE_OUTPUT_PER_1K")
+
 
 @lru_cache
 def get_settings() -> Settings:

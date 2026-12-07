@@ -42,6 +42,9 @@
   #status span b { color: var(--ink); font-weight: 600; }
   #status .ok::before { content: "✓ "; color: var(--pencil); font-weight: 700; }
   #status .off::before { content: "– "; color: var(--red); font-weight: 700; }
+  #who { margin-left: auto; font-size: 13px; color: var(--muted); }
+  #who b { color: var(--ink); font-weight: 600; }
+  #who a { color: var(--pencil); margin-left: 10px; }
 
   /* ── layout ─────────────────────────────────────────── */
   main { display: grid; grid-template-columns: minmax(300px, 360px) 1fr; min-height: calc(100vh - 60px); }
@@ -152,6 +155,18 @@
   details summary { cursor: pointer; color: var(--pencil); }
   pre { white-space: pre-wrap; word-break: break-word; background: #fff; border: 1px solid var(--rule); padding: 10px; font-size: 12px; max-height: 420px; overflow: auto; }
   .alert { border-left: 3px solid var(--red); background: #fff; padding: 10px 14px; margin: 0 0 22px; }
+  .replay { border-left: 3px solid var(--pencil); background: #fff; padding: 10px 14px; margin: 0 0 22px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
+  .btn2 { background: #fff; border: 1px solid var(--ink); color: var(--ink); border-radius: 3px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn2:hover { background: var(--greenbar); }
+  #history { margin-top: 28px; }
+  #history h2 { font-size: 14px; margin: 0 0 6px; }
+  #runs { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; }
+  #runs li button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px dashed var(--rule); padding: 7px 0; cursor: pointer; }
+  #runs li button:hover .q { text-decoration: underline; }
+  #runs .q { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #runs .meta { display: block; font-size: 12px; color: var(--muted); }
+  #runs .meta .failed { color: var(--red); }
   .note { color: var(--muted); font-size: 14px; }
 </style>
 </head>
@@ -159,6 +174,7 @@
 <header>
   <h1>Close review console</h1>
   <div id="status" aria-live="polite"><span>Checking connections…</span></div>
+  <div id="who"></div>
 </header>
 <main>
   <aside>
@@ -182,6 +198,10 @@
       </form>
       <div id="trail-head"><h2>Steps</h2><span id="elapsed"></span></div>
       <ol id="trail" aria-live="polite"></ol>
+      <div id="history" hidden>
+        <h2>Past runs</h2>
+        <ul id="runs"></ul>
+      </div>
     </div>
   </aside>
   <div id="sheet">
@@ -194,6 +214,7 @@ const API = "/api/v1";
 const $ = (sel, el = document) => el.querySelector(sel);
 const sheet = $("#sheet"), trail = $("#trail");
 let knownTitles = new Set(), timer = null, startedAt = 0;
+let current = {};  // the run on screen: request, snapshot, summary, metrics, result
 
 // ── formatting ────────────────────────────────────────────
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -258,6 +279,9 @@ async function loadStatus() {
     ];
     $("#status").innerHTML = parts.map(([ok, t]) => `<span class="${ok ? "ok" : "off"}">${t}</span>`).join("") +
       `<span>${esc(s.env)} ${esc(s.version)}</span>`;
+    $("#who").innerHTML = s.user
+      ? `Signed in as <b>${esc(s.user.name)}</b><a href="${esc(s.logout_url)}">Sign out</a>`
+      : "Not signed in (sign-in is off)";
     $("#periods").innerHTML = s.lakehouse.periods.map((p) => `<option value="${esc(p)}">`).join("");
     if (s.lakehouse.periods.length && !s.lakehouse.periods.includes($("#period").value)) $("#period").value = s.lakehouse.periods.at(-1);
   } catch {
@@ -302,6 +326,7 @@ function renderKnowledge(ev) {
 
 function renderFigures(ev) {
   const d = ev.details.snapshot;
+  current.snapshot = d;
   if (!d || !d.data_available) {
     const periods = d?.available_periods?.join(", ") || "none";
     panel(ev.step, "Lakehouse figures", secs(ev.duration_ms), `<p class="note">No lakehouse data for ${esc(d?.fiscal_period || "this period")}. Periods with data: ${esc(periods)}.</p>`);
@@ -341,11 +366,77 @@ function renderSummary(ev) {
   const check = m.figures_checked != null
     ? `${m.grounded_figures_pct}% of ${m.figures_checked} figures match the data, ${m.citations - m.unknown_citations} of ${m.citations} citations match a passage`
     : "";
-  panel(ev.step, "Executive summary", `${check}${check ? ", " : ""}${secs(ev.duration_ms)}`, `<div class="narrative">${markdown(d.summary)}</div>`, true);
+  current.summary = d.summary; current.metrics = m;
+  const el = panel(ev.step, "Executive summary", `${check}${check ? ", " : ""}${secs(ev.duration_ms)}`,
+    `<div class="narrative">${markdown(d.summary)}</div>
+     <div class="actions"><button type="button" class="btn2" data-act="md">Download memo (.md)</button>
+     <button type="button" class="btn2" data-act="pdf">Print or save as PDF</button></div>`, true);
+  $('[data-act="md"]', el).addEventListener("click", downloadMemo);
+  $('[data-act="pdf"]', el).addEventListener("click", printMemo);
+}
+
+// ── CFO memo ──────────────────────────────────────────────
+function memoMarkdown() {
+  const req = current.request || {}, snap = current.snapshot, m = current.metrics || {}, r = current.result || {};
+  const date = new Date(current.startedAt || Date.now()).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" });
+  const lines = [
+    `# Close review memo: ${req.fiscal_period || ""}`, "",
+    `**Question:** ${req.query || ""}`, "",
+    `Prepared ${date}${r.requested_by ? ` for ${r.requested_by}` : ""} by the Finance Copilot agents. Trace ${r.trace_id || "n/a"}.`, "",
+    "## Summary", "", current.summary || "", "",
+  ];
+  if (snap && snap.data_available) {
+    const t = snap.totals;
+    lines.push("## Key figures", "", "| Budget (USD) | Actual (USD) | Variance |", "|---:|---:|---:|",
+      `| ${usd(t.budget_usd)} | ${usd(t.actual_usd)} | ${pct(t.variance_pct)} |`, "");
+    const flagged = snap.budget_vs_actual.filter((x) => x.escalate_to_cfo || x.material);
+    if (flagged.length) {
+      lines.push("### Lines escalated or material", "", "| Cost center | Owner | Budget | Actual | Variance | Status |", "|---|---|---:|---:|---:|---|",
+        ...flagged.map((x) => `| ${x.cost_center} ${x.budget_type} | ${x.owner} | ${usd(x.budget_usd)} | ${usd(x.actual_usd)} | ${pct(x.variance_pct)} | ${x.escalate_to_cfo ? "Escalate to CFO" : "Material"} |`), "");
+    }
+    const exc = snap.policy_exceptions.filter((e) => e.severity !== "low");
+    if (exc.length) lines.push("## Policy exceptions (high and medium)", "", ...exc.map((e) => `- **${e.subject}** (${e.severity}): ${e.detail} [${e.policy}]`), "");
+  }
+  lines.push("## How this was checked", "");
+  if (m.figures_checked != null) lines.push(`- ${m.grounded_figures_pct}% of ${m.figures_checked} figures in the summary match the lakehouse data or policy text; ${m.citations - m.unknown_citations} of ${m.citations} citations match a policy passage.`);
+  if (r.usage && r.usage.total_tokens) lines.push(`- ${r.usage.model_calls} model calls, ${r.usage.total_tokens.toLocaleString("en-US")} tokens, about USD ${r.usage.estimated_cost_usd.toFixed(3)}.`);
+  lines.push("- Generated by AI agents. Review the figures and policy references before acting.", "");
+  return lines.join("\n");
+}
+
+function downloadMemo() {
+  const blob = new Blob([memoMarkdown()], { type: "text/markdown" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `close-review-${(current.request?.fiscal_period || "memo").toLowerCase()}.md`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function printMemo() {
+  const frame = document.createElement("iframe");
+  frame.style.position = "fixed"; frame.style.width = "0"; frame.style.height = "0"; frame.style.border = "0";
+  document.body.append(frame);
+  const doc = frame.contentDocument;
+  doc.open();
+  doc.write(`<!doctype html><html><head><title>Close review memo</title><style>
+    body { font: 11.5pt/1.5 "Source Serif 4", Georgia, serif; color: #1e2a36; margin: 18mm; }
+    h1, h2, h3, h4, h5 { font-family: "Public Sans", system-ui, sans-serif; } h1 { font-size: 18pt; } h2 { font-size: 13pt; margin-top: 1.4em; }
+    table { border-collapse: collapse; width: 100%; font: 10pt "Public Sans", system-ui, sans-serif; margin: .5em 0; }
+    th, td { border-bottom: 1px solid #c3d4c7; padding: 4px 6px; text-align: left; }
+    .cite { color: #2c5aa0; font-size: 9pt; } @page { margin: 0; }
+  </style></head><body>${markdown(memoMarkdown())}</body></html>`);
+  doc.close();
+  frame.contentWindow.focus(); frame.contentWindow.print();
+  setTimeout(() => frame.remove(), 2000);
 }
 
 function renderEvaluation(ev) {
-  panel(ev.step, "Grounding check", secs(ev.duration_ms), metricsList(ev.details.evaluation));
+  const u = ev.details.usage || {};
+  const cost = u.total_tokens != null ? metricsList({
+    model_calls: u.model_calls, total_tokens: u.total_tokens,
+    estimated_cost: `USD ${u.estimated_cost_usd.toFixed(4)}`,
+  }) : "";
+  panel(ev.step, "Grounding and cost", secs(ev.duration_ms), metricsList(ev.details.evaluation) + cost);
 }
 
 // ── run ───────────────────────────────────────────────────
@@ -365,6 +456,7 @@ function handle(ev, labels) {
     return;
   }
   if (ev.type === "result") {
+    current.result = ev.data;
     const raw = document.createElement("details");
     raw.innerHTML = `<summary>Full API response (trace ${esc(ev.data.trace_id)})</summary><pre>${esc(JSON.stringify(ev.data, null, 2))}</pre>`;
     sheet.append(raw);
@@ -380,13 +472,14 @@ async function run(evt) {
   const form = $("#ask"); if (!form.reportValidity()) return;
   const btn = $("#run"); btn.disabled = true; btn.textContent = "Running…";
   sheet.innerHTML = ""; trail.innerHTML = ""; knownTitles = new Set();
+  current = { request: { query: $("#query").value.trim(), fiscal_period: $("#period").value.trim() }, startedAt: Date.now() };
   startedAt = performance.now();
   timer = setInterval(() => { $("#elapsed").textContent = secs(Math.round(performance.now() - startedAt)); }, 200);
   const labels = {};
   try {
     const res = await fetch(`${API}/agents/run/stream`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: $("#query").value.trim(), fiscal_period: $("#period").value.trim() }),
+      body: JSON.stringify(current.request),
     });
     if (!res.ok || !res.body) throw new Error(`The API answered ${res.status} ${res.statusText}.`);
     const reader = res.body.getReader(), decoder = new TextDecoder();
@@ -408,12 +501,50 @@ async function run(evt) {
     clearInterval(timer);
     $("#elapsed").textContent = `${secs(Math.round(performance.now() - startedAt))} total`;
     btn.disabled = false; btn.textContent = "Run agents";
+    loadHistory();
   }
+}
+
+// ── past runs ─────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const h = await (await fetch(`${API}/runs?limit=15`)).json();
+    if (!h.configured) return;
+    $("#history").hidden = false;
+    $("#runs").innerHTML = h.runs.length ? h.runs.map((r) => {
+      const when = new Date(r.started_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      const g = r.grounding?.grounded_figures_pct != null ? `${r.grounding.grounded_figures_pct}% grounded` : "";
+      const c = r.usage?.estimated_cost_usd != null ? `USD ${r.usage.estimated_cost_usd.toFixed(3)}` : "";
+      const status = r.status === "failed" ? '<span class="failed">failed</span>' : [g, c].filter(Boolean).join(", ");
+      return `<li><button type="button" data-id="${esc(r.trace_id)}"><span class="q">${esc(r.query)}</span>
+        <span class="meta">${esc(when)}, ${esc(r.fiscal_period)}${r.requested_by ? `, ${esc(r.requested_by)}` : ""}. ${status}</span></button></li>`;
+    }).join("") : '<li class="note">No runs yet.</li>';
+    document.querySelectorAll("#runs button").forEach((b) => b.addEventListener("click", () => replay(b.dataset.id)));
+  } catch { /* history is optional */ }
+}
+
+async function replay(traceId) {
+  const res = await fetch(`${API}/runs/${encodeURIComponent(traceId)}`);
+  if (!res.ok) { sheet.insertAdjacentHTML("afterbegin", `<div class="alert"><b>Couldn't open that run.</b> The API answered ${res.status}.</div>`); return; }
+  const rec = await res.json();
+  sheet.innerHTML = ""; trail.innerHTML = ""; knownTitles = new Set();
+  current = { request: { query: rec.query, fiscal_period: rec.fiscal_period }, startedAt: Date.parse(rec.started_at) };
+  $("#query").value = rec.query; $("#period").value = rec.fiscal_period;
+  const labels = {};
+  rec.events.forEach((ev) => handle(ev, labels));
+  if (rec.result) handle({ type: "result", data: rec.result }, labels);
+  if (rec.error) handle({ type: "error", detail: rec.error }, labels);
+  const when = new Date(rec.started_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  sheet.insertAdjacentHTML("afterbegin", `<div class="replay"><span>Saved run from <b>${esc(when)}</b>${rec.requested_by ? ` by ${esc(rec.requested_by)}` : ""}, replayed from history.</span><button type="button" class="btn2" id="rerun">Run this question again</button></div>`);
+  $("#rerun").addEventListener("click", () => $("#ask").requestSubmit());
+  $("#elapsed").textContent = `${secs(rec.duration_ms)} total`;
+  window.scrollTo({ top: 0 });
 }
 
 $("#ask").addEventListener("submit", run);
 document.querySelectorAll(".samples button").forEach((b) => b.addEventListener("click", () => { $("#query").value = b.textContent; $("#query").focus(); }));
 loadStatus();
+loadHistory();
 </script>
 </body>
 </html>

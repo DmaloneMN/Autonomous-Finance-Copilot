@@ -4,6 +4,7 @@ from functools import lru_cache
 from src.agents.orchestrator import OrchestratorAgent
 from src.services.finance_data_service import FinanceDataService
 from src.services.foundry_agent_service import FoundryAgentService
+from src.services.run_history_service import RunHistoryService
 from src.services.search_service import SearchService
 
 
@@ -20,6 +21,11 @@ def get_search_service() -> SearchService:
 @lru_cache
 def get_finance_data_service() -> FinanceDataService:
     return FinanceDataService()
+
+
+@lru_cache
+def get_run_history_service() -> RunHistoryService:
+    return RunHistoryService()
 
 
 @lru_cache

@@ -1,6 +1,7 @@
 """Orchestrator Agent coordinating all specialist agents."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
@@ -17,6 +18,7 @@ from src.agents.forecast import ForecastAgent
 from src.agents.instructions import ORCHESTRATOR_INSTRUCTIONS
 from src.agents.variance_analysis import VarianceAnalysisAgent
 from src.agents.vendor_analysis import VendorAnalysisAgent
+from src.config import settings
 from src.evaluation.scorer import EvaluationScorer
 from src.services.finance_data_service import FinanceDataService
 from src.services.foundry_agent_service import FoundryAgentService
@@ -42,6 +44,15 @@ STEPS: list[tuple[str, str]] = [
     ("evaluation", "Check grounding"),
 ]
 STEP_LABELS = dict(STEPS)
+STEP_ORDER = {step: index for index, (step, _) in enumerate(STEPS)}
+
+
+def estimate_cost_usd(input_tokens: int, output_tokens: int) -> float:
+    return round(
+        input_tokens / 1000 * settings.model_price_input_per_1k
+        + output_tokens / 1000 * settings.model_price_output_per_1k,
+        4,
+    )
 
 
 class _Tracker:
@@ -159,17 +170,38 @@ class OrchestratorAgent(BaseAgent):
             details["summary"] = orchestrator_response["response"]["message"]
             details["usage"] = orchestrator_response["response"].get("usage")
 
-        results: list[AgentResult] = []
-        for agent in [*self._specialists(), self.executive_agent]:
-            async with tracker.step(agent.agent_name) as details:
-                result = await agent.run(context)
+        # Fan out: the specialists work in parallel (up to AGENT_CONCURRENCY at once).
+        limit = asyncio.Semaphore(max(1, settings.agent_concurrency))
+
+        async def run_step(agent: BaseAgent, step_context: AgentContext) -> AgentResult:
+            async with limit, tracker.step(agent.agent_name) as details:
+                result = await agent.run(step_context)
                 details.update(self._step_details(result))
-            results.append(result)
-        executive_result = results[-1]
+            return result
+
+        specialist_results = list(
+            await asyncio.gather(*(run_step(agent, context) for agent in self._specialists()))
+        )
+
+        # Fan in: the executive agent synthesizes the specialists' findings.
+        findings = [
+            {"agent": r.agent_name, "summary": r.summary, "metrics": r.metrics}
+            for r in specialist_results
+        ]
+        executive_context = AgentContext(
+            fiscal_period=fiscal_period,
+            query=query,
+            trace_id=trace_id,
+            inputs={**inputs, "specialist_findings": findings},
+        )
+        executive_result = await run_step(self.executive_agent, executive_context)
+        results = [*specialist_results, executive_result]
+        usage = self._usage_summary(orchestrator_response, results)
 
         async with tracker.step("evaluation") as details:
             evaluation = self.scorer.score(results)
             details["evaluation"] = evaluation
+            details["usage"] = usage
 
         return {
             "trace_id": trace_id,
@@ -185,7 +217,8 @@ class OrchestratorAgent(BaseAgent):
                 {key: doc.get(key) for key in ("id", "title", "category", "source")}
                 for doc in knowledge
             ],
-            "trace": tracker.trace,
+            "usage": usage,
+            "trace": sorted(tracker.trace, key=lambda t: STEP_ORDER.get(t["step"], 99)),
         }
 
     def _specialists(self) -> list[BaseAgent]:
@@ -200,11 +233,45 @@ class OrchestratorAgent(BaseAgent):
     @staticmethod
     def _step_details(result: AgentResult) -> dict[str, Any]:
         response = result.artifacts.get("foundry_response", {}).get("response", {})
+        usage = response.get("usage")
+        if usage:
+            usage = {**usage, "estimated_cost_usd": estimate_cost_usd(
+                usage.get("input_tokens", 0), usage.get("output_tokens", 0))}
         return {
             "summary": result.summary,
             "metrics": result.metrics,
-            "usage": response.get("usage"),
+            "usage": usage,
             "citations": response.get("citations", []),
+        }
+
+    @staticmethod
+    def _usage_summary(
+        orchestrator_response: dict[str, Any], results: list[AgentResult]
+    ) -> dict[str, Any]:
+        """Token totals for the run and an estimated model cost (see MODEL_PRICE_* settings)."""
+        per_agent: dict[str, dict[str, int]] = {}
+        sources = [("orchestrator-agent", orchestrator_response)] + [
+            (r.agent_name, r.artifacts.get("foundry_response", {})) for r in results
+        ]
+        for name, response in sources:
+            usage = (response.get("response") or {}).get("usage") or {}
+            per_agent[name] = {
+                "input_tokens": int(usage.get("input_tokens", 0)),
+                "output_tokens": int(usage.get("output_tokens", 0)),
+            }
+        input_tokens = sum(u["input_tokens"] for u in per_agent.values())
+        output_tokens = sum(u["output_tokens"] for u in per_agent.values())
+        return {
+            "model_calls": len(per_agent),
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": input_tokens + output_tokens,
+            "estimated_cost_usd": estimate_cost_usd(input_tokens, output_tokens),
+            "price_per_1k": {
+                "input": settings.model_price_input_per_1k,
+                "output": settings.model_price_output_per_1k,
+            },
+            "by_agent": per_agent,
         }
 
     async def _load_financial_data(self, fiscal_period: str) -> dict[str, Any] | None:

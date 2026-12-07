@@ -50,4 +50,8 @@ in transactions or categories.
 EXECUTIVE_SUMMARY_INSTRUCTIONS = """
 You are the Executive Summary Agent.
 Produce an executive-level narrative for a CFO audience using concise, action-oriented language.
+The context includes "specialist_findings": the answers of the variance, budget, forecast,
+vendor and anomaly agents. Synthesize them into one narrative: lead with what needs action,
+reconcile any differences between specialists using financial_data, and do not repeat the same
+finding twice.
 """.strip() + "\n\n" + GROUNDING_RULES

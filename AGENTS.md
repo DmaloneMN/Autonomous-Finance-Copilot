@@ -31,10 +31,10 @@ Run `make lint` and `make test` before finishing any change. CI fails on any ruf
 |---|---|
 | `src/agents/` | One file per agent; `instructions.py` holds every agent's prompt; `orchestrator.py` wires them together |
 | `src/services/foundry_agent_service.py` | The only code that talks to Foundry: registers agent versions, calls the Responses API, retries |
-| `src/services/` | Search (`search_service.py`), Gold-layer data for agents (`finance_data_service.py`) |
+| `src/services/` | Search (`search_service.py`), Gold-layer data for agents (`finance_data_service.py`), run history saved to the lake (`run_history_service.py`) |
 | `src/lake/` | ADLS Gen2 lakehouse: `storage.py` (managed identity), `pipeline.py` (Bronze/Silver/Gold), `policy_rules.py` (thresholds), `loader.py` |
 | `src/knowledge/` | Search index definition and loader for `knowledge/*.md` and the sample CSVs |
-| `src/api/v1/endpoints/` | FastAPI routes: `POST /api/v1/agents/run`, `POST /api/v1/agents/run/stream` (step-by-step events), `GET /api/v1/system/status` |
+| `src/api/v1/endpoints/` | FastAPI routes: `POST /api/v1/agents/run`, `POST /api/v1/agents/run/stream` (step-by-step events), `GET /api/v1/system/status`, `GET /api/v1/runs` and `/runs/{trace_id}` (history) |
 | `src/web/console.html` | Dev console at `/console` (not served when `APP_ENV=production`): runs a question and shows each step live |
 | `tests/unit/` | Unit tests; Foundry is faked in `test_foundry_agent_service.py` (reuse `_service()`) |
 | `infra/bicep/` | `main.bicep`, `modules/` (cross-resource-group role assignments), `parameters/<env>.bicepparam` |
@@ -52,6 +52,8 @@ Run `make lint` and `make test` before finishing any change. CI fails on any ruf
 - Never call Foundry from an agent directly; go through `FoundryAgentService.run_agent`.
 - Tests must not need Azure credentials. Fake clients the way `tests/unit/test_foundry_agent_service.py` does.
 - Agent prompts go in `src/agents/instructions.py`, not inline in agent classes.
+- The five specialists run in parallel (`AGENT_CONCURRENCY`); the executive agent then
+  synthesizes their `specialist_findings`. Keep that fan-out / fan-in shape.
 - Agents report metrics computed from Gold data (`src/agents/metrics.py`), never hardcoded numbers.
   Policy thresholds live in `src/lake/policy_rules.py` and must match `knowledge/*.md`.
 - No secrets in the repo. App secrets come from Key Vault via Bicep; CI uses GitHub OIDC with no
@@ -70,6 +72,9 @@ Run `make lint` and `make test` before finishing any change. CI fails on any ruf
 - `foundryProjectEndpoint` must be the project endpoint
   (`https://<resource>.services.ai.azure.com/api/projects/<project>`), with nothing after the project name.
 - Dev scales to zero, so the first request after a quiet period takes 10–30 seconds.
+- **Dev is behind Microsoft Entra sign-in** (Container Apps authentication). Only `/health` is
+  open. The app reads the user from `X-MS-CLIENT-PRINCIPAL-*` headers (`src/core/identity.py`);
+  scripts calling the API need a bearer token, or use the console in a browser.
 
 ## When a GitHub Actions run fails
 

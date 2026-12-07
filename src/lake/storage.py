@@ -14,12 +14,16 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pandas as pd
 from azure.core.credentials import AccessToken, TokenCredential
 from deltalake import DeltaTable, write_deltalake
 
 from src.config import settings
+
+if TYPE_CHECKING:
+    from azure.storage.filedatalake import FileSystemClient
 
 STORAGE_SCOPE = "https://storage.azure.com/.default"
 ZONES = ("bronze", "silver", "gold")
@@ -86,6 +90,67 @@ class LakeStorage:
             storage_options=self._storage_options(),
         )
         return uri
+
+    # ── plain files (used for run history) ──────────────────────────────────
+
+    def _file_system(self) -> FileSystemClient:
+        from azure.storage.filedatalake import DataLakeServiceClient
+
+        if self._credential is None:
+            from azure.identity import DefaultAzureCredential
+
+            self._credential = DefaultAzureCredential()
+        service = DataLakeServiceClient(
+            account_url=f"https://{self.account_name}.dfs.core.windows.net",
+            credential=self._credential,
+        )
+        return service.get_file_system_client(self.container)
+
+    def _local_root(self) -> Path:
+        if self.local_path is None:
+            raise RuntimeError("Lake is not configured: set ADLS_ACCOUNT_NAME or LAKE_LOCAL_PATH.")
+        return self.local_path
+
+    def _local_file(self, path: str) -> Path:
+        root = self._local_root()
+        target = (root / path).resolve()
+        if root not in target.parents:
+            raise ValueError(f"Path escapes the lake folder: {path}")
+        return target
+
+    def write_text(self, path: str, text: str) -> None:
+        if self.account_name:
+            self._file_system().get_file_client(path).upload_data(
+                text.encode("utf-8"), overwrite=True
+            )
+            return
+        target = self._local_file(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def read_text(self, path: str) -> str:
+        if self.account_name:
+            data: bytes = self._file_system().get_file_client(path).download_file().readall()
+            return data.decode("utf-8")
+        return self._local_file(path).read_text(encoding="utf-8")
+
+    def list_files(self, prefix: str) -> list[str]:
+        """Paths of all files under prefix, relative to the container, sorted."""
+        if self.account_name:
+            from azure.core.exceptions import ResourceNotFoundError
+
+            try:
+                paths = self._file_system().get_paths(path=prefix, recursive=True)
+                return sorted(p.name for p in paths if not p.is_directory)
+            except ResourceNotFoundError:
+                return []
+        root = self._local_file(prefix)
+        if not root.exists():
+            return []
+        return sorted(
+            str(f.relative_to(self._local_root())).replace("\\", "/")
+            for f in root.rglob("*") if f.is_file()
+        )
 
     def read_table(self, zone: str, table: str) -> pd.DataFrame:
         table_obj = DeltaTable(self.table_uri(zone, table), storage_options=self._storage_options())
