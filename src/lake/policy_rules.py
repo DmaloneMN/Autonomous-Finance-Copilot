@@ -28,6 +28,22 @@ VENDOR_CONCENTRATION_PCT = 25.0
 FX_EXPOSURE_REVIEW_USD = 100_000.0
 
 
+# The exact knowledge-base passage each exception rule comes from. These titles match the
+# documents the Search loader builds from knowledge/*.md ("<# Title>: <## Section>"), so the
+# agents can cite them verbatim. tests/unit/test_lake.py checks they stay in sync.
+RULE_CITATIONS: dict[str, str] = {
+    "variance_escalation": "Budget Variance Policy (sample): Escalation",
+    "material_variance": "Budget Variance Policy (sample): Materiality thresholds",
+    "approval_authority": "Spend Approval Policy (sample): Approval limits",
+    "vendor_not_in_master": "Vendor Management Policy (sample): Vendor onboarding",
+    "expired_contract": "Vendor Management Policy (sample): Contract status",
+    "expired_contract_payment": "Vendor Management Policy (sample): Contract status",
+    "vendor_concentration": "Vendor Management Policy (sample): Concentration risk",
+    "short_payment_terms": "Vendor Management Policy (sample): Payment terms",
+    "fx_exposure": "Vendor Management Policy (sample): Foreign currency vendors",
+}
+
+
 def required_approver(amount_usd: float) -> str:
     for lower_bound, approver in APPROVAL_TIERS:
         if amount_usd >= lower_bound:

@@ -1,10 +1,12 @@
 """FastAPI application entry point."""
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, RedirectResponse
 from prometheus_client import make_asgi_app
 
 from src.api.v1.router import api_router
@@ -15,6 +17,8 @@ from src.core.logging import configure_logging
 from src.core.middleware import RequestLoggingMiddleware, RequestTracingMiddleware
 
 log = structlog.get_logger(__name__)
+
+CONSOLE_PAGE = Path(__file__).parent / "web" / "console.html"
 
 
 @asynccontextmanager
@@ -62,6 +66,16 @@ def create_app() -> FastAPI:
             "version": settings.app_version,
             "env": settings.app_env,
         }
+
+    if settings.app_env != "production":
+        # Browser console for development testing: shows each step of a run live.
+        @app.get("/console", include_in_schema=False)
+        async def console() -> FileResponse:
+            return FileResponse(CONSOLE_PAGE, media_type="text/html")
+
+        @app.get("/", include_in_schema=False)
+        async def root() -> RedirectResponse:
+            return RedirectResponse("/console")
 
     return app
 

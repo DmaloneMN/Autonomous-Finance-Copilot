@@ -169,13 +169,12 @@ def gold_policy_exceptions(
 ) -> pd.DataFrame:
     findings: list[dict[str, object]] = []
 
-    def add(period: str, rule: str, subject: str, detail: str, severity: str, policy: str) -> None:
+    def add(period: str, rule: str, subject: str, detail: str, severity: str) -> None:
         findings.append(
             {"fiscal_period": period, "rule": rule, "subject": subject, "detail": detail,
-             "severity": severity, "policy": policy}
+             "severity": severity, "policy": rules.RULE_CITATIONS[rule]}
         )
 
-    variance_policy = "Budget Variance Policy (sample)"
     for row in budget_vs_actual.itertuples():
         label = f"{row.cost_center} {row.budget_type}"
         pct = "n/a (no budget)" if pd.isna(row.variance_pct) else f"{row.variance_pct:+.1f}%"
@@ -184,34 +183,32 @@ def gold_policy_exceptions(
                 f"Actual {row.actual_usd:,.0f} vs budget {row.budget_usd:,.0f} USD "
                 f"({pct}, {row.variance_usd:+,.0f} USD); above the "
                 f"{rules.ESCALATION_VARIANCE_PCT:.0f}% escalation threshold.",
-                "high", variance_policy)
+                "high")
         elif row.material:
             add(row.fiscal_period, "material_variance", label,
                 f"Actual {row.actual_usd:,.0f} vs budget {row.budget_usd:,.0f} USD "
                 f"({pct}, {row.variance_usd:+,.0f} USD); explanation required.",
-                "medium", variance_policy)
+                "medium")
 
-    approval_policy = "Spend Approval Policy (sample)"
     for row in tx.itertuples():
         if row.amount_usd >= rules.APPROVAL_TIERS[1][0]:
             add(row.fiscal_period, "approval_authority", row.transaction_id,
                 f"{row.vendor_name} {row.amount_usd:,.0f} USD approved by {row.approved_by}; "
                 f"policy requires {row.required_approver}. Confirm approver authority.",
-                "medium", approval_policy)
+                "medium")
         if not row.in_vendor_master:
             add(row.fiscal_period, "vendor_not_in_master", row.transaction_id,
                 f"Paid {row.vendor_name} {row.amount_usd:,.0f} USD, but the vendor has no "
                 "vendor master record (contract, terms, status unknown).",
-                "low", "Vendor Management Policy (sample)")
+                "low")
         elif pd.notna(row.contract_end):
             days_after = (row.date - row.contract_end).days
             if days_after > rules.EXPIRED_CONTRACT_GRACE_DAYS:
                 add(row.fiscal_period, "expired_contract_payment", row.transaction_id,
                     f"Paid {row.vendor_name} {days_after} days after the contract ended "
                     f"({row.contract_end:%Y-%m-%d}).",
-                    "high", "Vendor Management Policy (sample)")
+                    "high")
 
-    vendor_policy = "Vendor Management Policy (sample)"
     master = silver_vendors(vendors)
     total_annual = master["annual_spend_usd"].sum()
     periods = sorted(tx["fiscal_period"].unique())
@@ -223,23 +220,22 @@ def gold_policy_exceptions(
                 add(period, "vendor_concentration", row.vendor_name,
                     f"{share:.1f}% of annual third-party spend "
                     f"(limit {rules.VENDOR_CONCENTRATION_PCT:.0f}%).",
-                    "medium", vendor_policy)
+                    "medium")
             terms = row.payment_terms_days
             if pd.notna(terms) and terms < rules.STANDARD_PAYMENT_TERMS_DAYS:
                 add(period, "short_payment_terms", row.vendor_name,
                     f"Payment terms {row.payment_terms} are shorter than "
                     f"NET-{rules.STANDARD_PAYMENT_TERMS_DAYS}; Treasury approval required.",
-                    "low", vendor_policy)
+                    "low")
             if row.currency != "USD" and row.annual_spend_usd > rules.FX_EXPOSURE_REVIEW_USD:
                 add(period, "fx_exposure", row.vendor_name,
                     f"Bills in {row.currency}; annual spend {row.annual_spend_usd:,.0f} USD "
                     "equivalent exceeds the hedging review threshold.",
-                    "low", vendor_policy)
+                    "low")
             if row.status == "expired" and row.contract_end <= period_end:
                 add(period, "expired_contract", row.vendor_name,
-                    f"Contract ended {row.contract_end:%Y-%m-%d} with no renewal on record; "
-                    "new spend after the 30-day grace period is a policy exception.",
-                    "medium", vendor_policy)
+                    _expired_contract_detail(tx, period, row.vendor_name, row.contract_end),
+                    "medium")
 
     columns = ["fiscal_period", "rule", "subject", "detail", "severity", "policy"]
     out = pd.DataFrame(findings, columns=columns)
@@ -250,6 +246,28 @@ def gold_policy_exceptions(
         .drop(columns="_rank")
         .reset_index(drop=True)
     )
+
+
+def _expired_contract_detail(
+    tx: pd.DataFrame, period: str, vendor_name: str, contract_end: pd.Timestamp
+) -> str:
+    """Say plainly whether any payment fell after expiry, so nothing is overstated."""
+    grace_end = contract_end + pd.Timedelta(days=rules.EXPIRED_CONTRACT_GRACE_DAYS)
+    payments = tx[(tx["vendor_name"] == vendor_name) & (tx["fiscal_period"] == period)]
+    after_expiry = payments[payments["date"] > contract_end]
+    base = f"Contract ended {contract_end:%Y-%m-%d} with no renewal on record. "
+    if after_expiry.empty:
+        last = (
+            f"last payment {payments['date'].max():%Y-%m-%d}" if not payments.empty
+            else "no payments"
+        )
+        return (
+            base + f"No payments after expiry in {period} ({last}). Any new spend after "
+            f"{grace_end:%Y-%m-%d} (end of the {rules.EXPIRED_CONTRACT_GRACE_DAYS}-day grace "
+            "period) would be a policy exception; renew or replace the contract."
+        )
+    dates = ", ".join(f"{d:%Y-%m-%d}" for d in after_expiry["date"])
+    return base + f"Payments after expiry in {period}: {dates}."
 
 
 # ── Orchestration ────────────────────────────────────────────────────────────

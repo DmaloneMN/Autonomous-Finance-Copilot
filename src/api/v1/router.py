@@ -9,6 +9,7 @@ from src.api.v1.endpoints import (
     forecast,
     knowledge,
     reports,
+    system,
     vendor,
 )
 
@@ -21,3 +22,4 @@ api_router.include_router(vendor.router, prefix="/vendor", tags=["vendor"])
 api_router.include_router(anomaly.router, prefix="/anomaly", tags=["anomaly"])
 api_router.include_router(reports.router, prefix="/reports", tags=["reports"])
 api_router.include_router(knowledge.router, prefix="/knowledge", tags=["knowledge"])
+api_router.include_router(system.router, prefix="/system", tags=["system"])

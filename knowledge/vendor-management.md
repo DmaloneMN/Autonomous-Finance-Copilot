@@ -1,6 +1,12 @@
 <!-- category: policy -->
 # Vendor Management Policy (sample)
 
+## Vendor onboarding
+Every vendor must have an approved vendor master record (legal name, contract dates,
+payment terms and status) before the first payment. Payments to vendors without a master
+record are reported in the vendor analysis and the vendor is onboarded or blocked within
+30 days.
+
 ## Payment terms
 Standard payment terms are **NET-30**. Professional services firms may be paid NET-45.
 Terms shorter than NET-30 (for example NET-15) need Treasury approval; terms longer than

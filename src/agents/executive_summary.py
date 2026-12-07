@@ -1,4 +1,5 @@
 """Executive Summary Agent implementation."""
+from src.agents import metrics
 from src.agents.base import BaseAgent
 from src.agents.contracts import AgentContext, AgentResult
 from src.agents.instructions import EXECUTIVE_SUMMARY_INSTRUCTIONS
@@ -14,9 +15,14 @@ class ExecutiveSummaryAgent(BaseAgent):
             user_input=context.query,
             context={"fiscal_period": context.fiscal_period, **context.inputs},
         )
+        summary = response["response"]["message"]
         return AgentResult(
             agent_name=self.agent_name,
-            summary=response["response"]["message"],
-            metrics={"narrative_confidence": 0.92},
+            summary=summary,
+            metrics=metrics.grounding(
+                summary,
+                context.inputs.get("financial_data"),
+                context.inputs.get("knowledge"),
+            ),
             artifacts={"foundry_response": response},
         )

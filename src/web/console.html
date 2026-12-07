@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Close review console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f2f6f1;
+    --greenbar: #e5eee6;
+    --rule: #c3d4c7;
+    --ink: #1e2a36;
+    --muted: #5a6a66;
+    --pencil: #2c5aa0;
+    --red: #b42318;
+    --amber: #9a5a06;
+    --sheet: #fbfdfb;
+    --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.5 var(--sans);
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible { outline: 2px solid var(--pencil); outline-offset: 2px; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+
+  /* ── header ─────────────────────────────────────────── */
+  header {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 28px;
+    padding: 18px 28px 14px; border-bottom: 1px solid var(--rule); background: var(--sheet);
+  }
+  header h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+  #status { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--muted); }
+  #status span b { color: var(--ink); font-weight: 600; }
+  #status .ok::before { content: "✓ "; color: var(--pencil); font-weight: 700; }
+  #status .off::before { content: "– "; color: var(--red); font-weight: 700; }
+
+  /* ── layout ─────────────────────────────────────────── */
+  main { display: grid; grid-template-columns: minmax(300px, 360px) 1fr; min-height: calc(100vh - 60px); }
+  main > * { min-width: 0; }
+  .scroll { overflow-x: auto; }
+  aside { border-right: 1px solid var(--rule); padding: 22px 24px; background: var(--sheet); }
+  aside > div { position: sticky; top: 18px; }
+  #sheet { padding: 22px 32px 60px; max-width: 1040px; }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    aside { border-right: 0; border-bottom: 1px solid var(--rule); }
+    aside > div { position: static; }
+    #sheet { padding: 20px 18px 48px; }
+  }
+
+  /* ── question form ──────────────────────────────────── */
+  label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+  textarea, input[type=text] {
+    width: 100%; background: #fff; border: 1px solid var(--rule); border-radius: 3px;
+    padding: 9px 10px;
+  }
+  textarea { min-height: 92px; resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 12px; }
+  .row > div { min-width: 140px; }
+  .row > div { flex: 1; }
+  #run {
+    background: var(--ink); color: #fff; border: 0; border-radius: 3px;
+    padding: 9px 18px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  #run:disabled { background: var(--muted); cursor: progress; }
+  .samples { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .samples button {
+    text-align: left; background: none; border: 0; padding: 2px 0; cursor: pointer;
+    color: var(--pencil); font-size: 13px; text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--pencil) 35%, transparent);
+    text-underline-offset: 3px;
+  }
+
+  /* ── the trail: the one memorable element ───────────── */
+  #trail-head { display: flex; justify-content: space-between; align-items: baseline; margin: 26px 0 8px; }
+  #trail-head h2 { font-size: 14px; margin: 0; }
+  #elapsed { font-size: 13px; color: var(--muted); }
+  ol#trail { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  #trail li {
+    counter-increment: step; position: relative;
+    display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: baseline;
+    padding: 7px 0 7px; border-bottom: 1px dashed var(--rule); font-size: 14px;
+  }
+  #trail li::before { content: counter(step); color: var(--muted); font-size: 12px; text-align: right; }
+  #trail .mark { position: absolute; left: -2px; top: 4px; font-size: 20px; line-height: 1; }
+  #trail li .dur { font-size: 12px; color: var(--muted); }
+  #trail li.pending { color: var(--muted); }
+  #trail li.running { font-weight: 600; }
+  #trail li.running .dur::after { content: "working"; animation: blink 1.2s steps(2) infinite; }
+  #trail li.done .mark { color: var(--pencil); font-family: var(--serif); font-weight: 600; transform: rotate(-8deg); }
+  #trail li.done::before, #trail li.failed::before, #trail li.skipped::before { visibility: hidden; }
+  #trail li.failed { color: var(--red); }
+  #trail li.failed .mark { color: var(--red); }
+  #trail li.skipped { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--rule); }
+  #trail li a { color: inherit; text-decoration: none; }
+  #trail li.done a:hover { text-decoration: underline; }
+  @keyframes blink { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { #trail li.running .dur::after { animation: none; } }
+
+  /* ── the sheet ──────────────────────────────────────── */
+  #empty { color: var(--muted); max-width: 52ch; margin-top: 40px; font-size: 16px; }
+  section.panel { margin: 0 0 30px; scroll-margin-top: 16px; }
+  section.panel > h2 {
+    font-size: 16px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--ink);
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  }
+  section.panel > h2 small { font-weight: 400; font-size: 12px; color: var(--muted); }
+  #summary-panel > h2 { font-size: 20px; }
+  .narrative { font: 16px/1.62 var(--serif); max-width: 72ch; }
+  .narrative h3, .narrative h4, .narrative h5 { font-family: var(--sans); margin: 1.1em 0 .3em; }
+  .narrative h3 { font-size: 17px; } .narrative h4 { font-size: 15px; } .narrative h5 { font-size: 14px; }
+  .narrative p { margin: .5em 0; }
+  .narrative ul, .narrative ol { padding-left: 1.3em; margin: .4em 0; }
+  .narrative code { font-size: 13px; background: var(--greenbar); padding: 0 3px; border-radius: 2px; }
+  .cite { color: var(--pencil); font-family: var(--sans); font-size: 13px; white-space: nowrap; }
+  .cite.unknown { color: var(--red); text-decoration: wavy underline; }
+
+  dl.metrics { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0 0 10px; font-size: 13px; }
+  dl.metrics div { display: flex; gap: 6px; align-items: baseline; }
+  dl.metrics dt { color: var(--muted); } dl.metrics dd { margin: 0; font-weight: 600; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--rule); padding: 6px 8px; }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--greenbar); }
+  tbody tr:nth-child(even) td { background: var(--greenbar); }
+  td.num, th.num { text-align: right; }
+  .over { color: var(--red); font-weight: 600; }
+  .under { color: var(--muted); }
+  .flag { font-size: 12px; font-weight: 600; }
+  .flag.high { color: var(--red); } .flag.medium { color: var(--amber); } .flag.low { color: var(--muted); }
+
+  .totals { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 2px 0 14px; }
+  .totals div { font-size: 13px; color: var(--muted); }
+  .totals b { display: block; font-size: 20px; color: var(--ink); font-weight: 600; }
+
+  ul.findings { list-style: none; padding: 0; margin: 0; }
+  ul.findings li { padding: 7px 0; border-bottom: 1px solid var(--greenbar); display: grid; grid-template-columns: 64px 1fr; gap: 10px; font-size: 14px; }
+  ul.findings .policy { color: var(--pencil); font-size: 12px; display: block; }
+  ul.passages { padding-left: 1.1em; margin: 0; font-size: 14px; }
+  ul.passages li { margin: 3px 0; } ul.passages small { color: var(--muted); }
+
+  details { margin-top: 8px; font-size: 13px; }
+  details summary { cursor: pointer; color: var(--pencil); }
+  pre { white-space: pre-wrap; word-break: break-word; background: #fff; border: 1px solid var(--rule); padding: 10px; font-size: 12px; max-height: 420px; overflow: auto; }
+  .alert { border-left: 3px solid var(--red); background: #fff; padding: 10px 14px; margin: 0 0 22px; }
+  .note { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Close review console</h1>
+  <div id="status" aria-live="polite"><span>Checking connections…</span></div>
+</header>
+<main>
+  <aside>
+    <div>
+      <form id="ask">
+        <label for="query">Question</label>
+        <textarea id="query" required>Which cost centers and vendors are outside policy this quarter, and what should we do?</textarea>
+        <div class="row">
+          <div>
+            <label for="period">Fiscal period</label>
+            <input type="text" id="period" list="periods" value="2024-Q1" required pattern="\d{4}-Q[1-4]" title="Format: 2024-Q1">
+            <datalist id="periods"></datalist>
+          </div>
+          <button id="run" type="submit">Run agents</button>
+        </div>
+        <div class="samples" aria-label="Example questions">
+          <button type="button">Why is Finance over budget, and is it material?</button>
+          <button type="button">Which vendor relationships carry the most risk?</button>
+          <button type="button">What needs CFO escalation this quarter?</button>
+        </div>
+      </form>
+      <div id="trail-head"><h2>Steps</h2><span id="elapsed"></span></div>
+      <ol id="trail" aria-live="polite"></ol>
+    </div>
+  </aside>
+  <div id="sheet">
+    <p id="empty">Ask a question about a fiscal period to run the agents. Each step appears here as it finishes: the policies found in Search, the lakehouse figures, each agent's answer, and the executive summary.</p>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1";
+const $ = (sel, el = document) => el.querySelector(sel);
+const sheet = $("#sheet"), trail = $("#trail");
+let knownTitles = new Set(), timer = null, startedAt = 0;
+
+// ── formatting ────────────────────────────────────────────
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = (n) => n == null ? "–" : n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const pct = (n) => n == null ? "–" : `${n > 0 ? "+" : ""}${n.toFixed(1)}%`;
+const secs = (ms) => ms == null ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+const words = (key) => key.replaceAll("_", " ").replace(/\bpct\b/, "%").replace(/\busd\b/, "USD");
+const metricValue = (key, v) => typeof v !== "number" ? esc(v) : key.endsWith("_usd") ? usd(v) : key.endsWith("_pct") ? `${v.toFixed(1)}%` : v.toLocaleString("en-US");
+
+function inline(text) {
+  return esc(text)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[([^\[\]]{3,200})\]/g, (_, t) => {
+      const known = knownTitles.has(t.trim().toLowerCase());
+      return `<span class="cite${known ? "" : " unknown"}" title="${known ? "Cited policy passage" : "Not one of the passages the agents were given"}">[${t}]</span>`;
+    });
+}
+
+// Small, safe markdown renderer: headings, lists, tables, paragraphs.
+function markdown(src) {
+  const lines = String(src || "").replace(/\r/g, "").split("\n");
+  let html = "", list = null, para = [];
+  const flushPara = () => { if (para.length) { html += `<p>${inline(para.join(" "))}</p>`; para = []; } };
+  const closeList = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:\-|]+\|\s*$/.test(lines[i + 1] || "")) {
+      flushPara(); closeList();
+      const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      html += "<table><thead><tr>" + cells(line).map((c) => `<th>${inline(c)}</th>`).join("") + "</tr></thead><tbody>";
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        html += "<tr>" + cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>"; i++;
+      }
+      html += "</tbody></table>"; i--; continue;
+    }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    const ul = line.match(/^\s*[-*]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (h) { flushPara(); closeList(); const lvl = Math.min(5, Math.max(3, h[1].length + 1)); html += `<h${lvl}>${inline(h[2])}</h${lvl}>`; }
+    else if (ul || ol) {
+      flushPara(); const tag = ul ? "ul" : "ol";
+      if (list !== tag) { closeList(); html += `<${tag}>`; list = tag; }
+      html += `<li>${inline((ul || ol)[1])}</li>`;
+    }
+    else if (!line.trim() || /^-{3,}$/.test(line.trim())) { flushPara(); closeList(); }
+    else { closeList(); para.push(line.trim()); }
+  }
+  flushPara(); closeList();
+  return html;
+}
+
+// ── connections ───────────────────────────────────────────
+async function loadStatus() {
+  try {
+    const s = await (await fetch(`${API}/system/status`)).json();
+    const parts = [
+      [s.foundry.configured, `Foundry <b>${esc(s.foundry.model)}</b>`],
+      [s.search.configured, `Search <b>${esc(s.search.index)}</b>`],
+      [s.lakehouse.configured && !s.lakehouse.error, `Lakehouse <b>${esc(s.lakehouse.periods.join(", ") || "no data")}</b>`],
+    ];
+    $("#status").innerHTML = parts.map(([ok, t]) => `<span class="${ok ? "ok" : "off"}">${t}</span>`).join("") +
+      `<span>${esc(s.env)} ${esc(s.version)}</span>`;
+    $("#periods").innerHTML = s.lakehouse.periods.map((p) => `<option value="${esc(p)}">`).join("");
+    if (s.lakehouse.periods.length && !s.lakehouse.periods.includes($("#period").value)) $("#period").value = s.lakehouse.periods.at(-1);
+  } catch {
+    $("#status").innerHTML = `<span class="off">Couldn't reach the API status endpoint.</span>`;
+  }
+}
+
+// ── trail ─────────────────────────────────────────────────
+function renderPlan(steps) {
+  trail.innerHTML = steps.map((s) => `<li id="t-${s.step}" class="pending"><span class="mark" aria-hidden="true"></span><a href="#p-${s.step}">${esc(s.label)}</a><span class="dur"></span></li>`).join("");
+}
+function markStep(ev) {
+  const li = $(`#t-${CSS.escape(ev.step)}`); if (!li) return;
+  li.className = ev.status;
+  $(".mark", li).textContent = { done: "✓", failed: "✗", skipped: "–" }[ev.status] || "";
+  $(".dur", li).textContent = ev.status === "running" ? "" : ev.status === "skipped" ? "skipped" : secs(ev.duration_ms);
+  if (ev.status === "skipped" && ev.reason) li.title = ev.reason;
+  if (ev.status === "failed") li.title = ev.error || "";
+}
+
+// ── panels ────────────────────────────────────────────────
+function panel(step, title, note, body, prepend = false) {
+  const el = document.createElement("section");
+  el.className = "panel"; el.id = `p-${step}`;
+  el.innerHTML = `<h2><span>${esc(title)}</span><small>${esc(note || "")}</small></h2>${body}`;
+  prepend ? sheet.prepend(el) : sheet.append(el);
+  return el;
+}
+function metricsList(m) {
+  const entries = Object.entries(m || {}); if (!entries.length) return "";
+  return `<dl class="metrics">${entries.map(([k, v]) => `<div><dt>${esc(words(k))}</dt><dd>${metricValue(k, v)}</dd></div>`).join("")}</dl>`;
+}
+
+function renderKnowledge(ev) {
+  const passages = ev.details.passages || [];
+  passages.forEach((p) => knownTitles.add(String(p.title).toLowerCase()));
+  const body = passages.length
+    ? `<ul class="passages">${passages.map((p) => `<li>${esc(p.title)} <small>${esc(p.category)}, ${esc(p.source)}</small></li>`).join("")}</ul>`
+    : `<p class="note">No matching passages. The agents will answer without policy text.</p>`;
+  panel(ev.step, "Policies and reference data found", `${passages.length} passages from Search, ${secs(ev.duration_ms)}`, body);
+}
+
+function renderFigures(ev) {
+  const d = ev.details.snapshot;
+  if (!d || !d.data_available) {
+    const periods = d?.available_periods?.join(", ") || "none";
+    panel(ev.step, "Lakehouse figures", secs(ev.duration_ms), `<p class="note">No lakehouse data for ${esc(d?.fiscal_period || "this period")}. Periods with data: ${esc(periods)}.</p>`);
+    return;
+  }
+  const t = d.totals;
+  const totals = `<div class="totals">
+    <div><b>${usd(t.budget_usd)}</b>Budget, USD</div>
+    <div><b>${usd(t.actual_usd)}</b>Actual, USD</div>
+    <div><b class="${t.variance_usd > 0 ? "over" : ""}">${pct(t.variance_pct)}</b>Variance</div>
+    <div><b>${t.transactions}</b>Transactions</div></div>`;
+  const bva = `<div class="scroll"><table><thead><tr><th>Cost center</th><th>Type</th><th>Owner</th><th class="num">Budget</th><th class="num">Actual</th><th class="num">Variance</th><th>Policy</th></tr></thead><tbody>${
+    d.budget_vs_actual.map((r) => `<tr><td>${esc(r.cost_center)} <span class="under">${esc(r.cost_center_name)}</span></td><td>${esc(r.budget_type)}</td><td>${esc(r.owner)}</td>
+      <td class="num">${usd(r.budget_usd)}</td><td class="num">${usd(r.actual_usd)}</td>
+      <td class="num ${r.escalate_to_cfo || r.material ? "over" : r.variance_usd > 0 ? "" : "under"}">${pct(r.variance_pct)}</td>
+      <td>${r.escalate_to_cfo ? '<span class="flag high">Escalate to CFO</span>' : r.material ? '<span class="flag medium">Material</span>' : ""}</td></tr>`).join("")
+  }</tbody></table></div>`;
+  d.policy_exceptions.forEach((e) => knownTitles.add(String(e.policy).toLowerCase()));
+  const item = (e) => `<li><span class="flag ${esc(e.severity)}">${esc(e.severity)}</span><div><b>${esc(e.subject)}</b> ${esc(e.detail)}<span class="policy">[${esc(e.policy)}]</span></div></li>`;
+  const main = d.policy_exceptions.filter((e) => e.severity !== "low");
+  const low = d.policy_exceptions.filter((e) => e.severity === "low");
+  const findings = `<ul class="findings">${main.map(item).join("")}</ul>` +
+    (low.length ? `<details><summary>Show ${low.length} low-severity findings</summary><ul class="findings">${low.map(item).join("")}</ul></details>` : "");
+  const counts = Object.entries(d.exception_counts || {}).map(([k, v]) => `${v} ${k}`).join(", ");
+  panel(ev.step, `Lakehouse figures for ${d.fiscal_period}`, secs(ev.duration_ms),
+    `${totals}${bva}<h3 style="font-size:14px;margin:18px 0 4px">Policy exceptions <span class="note">(${esc(counts)})</span></h3>${findings}`);
+}
+
+function renderAgent(ev, label) {
+  const d = ev.details;
+  const usage = d.usage ? `${d.usage.total_tokens?.toLocaleString("en-US")} tokens, ` : "";
+  panel(ev.step, label, `${usage}${secs(ev.duration_ms)}`, `${metricsList(d.metrics)}<div class="narrative">${markdown(d.summary)}</div>`);
+}
+
+function renderSummary(ev) {
+  const d = ev.details, m = d.metrics || {};
+  const check = m.figures_checked != null
+    ? `${m.grounded_figures_pct}% of ${m.figures_checked} figures match the data, ${m.citations - m.unknown_citations} of ${m.citations} citations match a passage`
+    : "";
+  panel(ev.step, "Executive summary", `${check}${check ? ", " : ""}${secs(ev.duration_ms)}`, `<div class="narrative">${markdown(d.summary)}</div>`, true);
+}
+
+function renderEvaluation(ev) {
+  panel(ev.step, "Grounding check", secs(ev.duration_ms), metricsList(ev.details.evaluation));
+}
+
+// ── run ───────────────────────────────────────────────────
+function handle(ev, labels) {
+  if (ev.type === "plan") { renderPlan(ev.steps); ev.steps.forEach((s) => labels[s.step] = s.label); return; }
+  if (ev.type === "step") {
+    markStep(ev);
+    if (ev.status === "failed") {
+      sheet.insertAdjacentHTML("afterbegin", `<div class="alert"><b>${esc(labels[ev.step] || ev.step)} failed.</b> ${esc(ev.error)}</div>`);
+    }
+    if (ev.status !== "done") return;
+    if (ev.step === "knowledge") renderKnowledge(ev);
+    else if (ev.step === "financial_data") renderFigures(ev);
+    else if (ev.step === "executive-summary-agent") renderSummary(ev);
+    else if (ev.step === "evaluation") renderEvaluation(ev);
+    else renderAgent(ev, labels[ev.step] || ev.step);
+    return;
+  }
+  if (ev.type === "result") {
+    const raw = document.createElement("details");
+    raw.innerHTML = `<summary>Full API response (trace ${esc(ev.data.trace_id)})</summary><pre>${esc(JSON.stringify(ev.data, null, 2))}</pre>`;
+    sheet.append(raw);
+    return;
+  }
+  if (ev.type === "error") {
+    sheet.insertAdjacentHTML("afterbegin", `<div class="alert"><b>The run stopped${ev.agent ? ` at ${esc(ev.agent)}` : ""}.</b> ${esc(ev.detail)}</div>`);
+  }
+}
+
+async function run(evt) {
+  evt.preventDefault();
+  const form = $("#ask"); if (!form.reportValidity()) return;
+  const btn = $("#run"); btn.disabled = true; btn.textContent = "Running…";
+  sheet.innerHTML = ""; trail.innerHTML = ""; knownTitles = new Set();
+  startedAt = performance.now();
+  timer = setInterval(() => { $("#elapsed").textContent = secs(Math.round(performance.now() - startedAt)); }, 200);
+  const labels = {};
+  try {
+    const res = await fetch(`${API}/agents/run/stream`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: $("#query").value.trim(), fiscal_period: $("#period").value.trim() }),
+    });
+    if (!res.ok || !res.body) throw new Error(`The API answered ${res.status} ${res.statusText}.`);
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let cut;
+      while ((cut = buffer.indexOf("\n\n")) >= 0) {
+        const chunk = buffer.slice(0, cut); buffer = buffer.slice(cut + 2);
+        const data = chunk.split("\n").filter((l) => l.startsWith("data: ")).map((l) => l.slice(6)).join("\n");
+        if (data) handle(JSON.parse(data), labels);
+      }
+    }
+  } catch (err) {
+    sheet.insertAdjacentHTML("afterbegin", `<div class="alert"><b>The run couldn't start.</b> ${esc(err.message)}</div>`);
+  } finally {
+    clearInterval(timer);
+    $("#elapsed").textContent = `${secs(Math.round(performance.now() - startedAt))} total`;
+    btn.disabled = false; btn.textContent = "Run agents";
+  }
+}
+
+$("#ask").addEventListener("submit", run);
+document.querySelectorAll(".samples button").forEach((b) => b.addEventListener("click", () => { $("#query").value = b.textContent; $("#query").focus(); }));
+loadStatus();
+</script>
+</body>
+</html>

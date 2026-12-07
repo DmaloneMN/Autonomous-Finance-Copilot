@@ -34,7 +34,8 @@ Run `make lint` and `make test` before finishing any change. CI fails on any ruf
 | `src/services/` | Search (`search_service.py`), Gold-layer data for agents (`finance_data_service.py`) |
 | `src/lake/` | ADLS Gen2 lakehouse: `storage.py` (managed identity), `pipeline.py` (Bronze/Silver/Gold), `policy_rules.py` (thresholds), `loader.py` |
 | `src/knowledge/` | Search index definition and loader for `knowledge/*.md` and the sample CSVs |
-| `src/api/v1/endpoints/` | FastAPI routes; the main entry point is `POST /api/v1/agents/run` |
+| `src/api/v1/endpoints/` | FastAPI routes: `POST /api/v1/agents/run`, `POST /api/v1/agents/run/stream` (step-by-step events), `GET /api/v1/system/status` |
+| `src/web/console.html` | Dev console at `/console` (not served when `APP_ENV=production`): runs a question and shows each step live |
 | `tests/unit/` | Unit tests; Foundry is faked in `test_foundry_agent_service.py` (reuse `_service()`) |
 | `infra/bicep/` | `main.bicep`, `modules/` (cross-resource-group role assignments), `parameters/<env>.bicepparam` |
 | `.github/workflows/` | `ci.yml` (lint, types, Bicep, tests), `deploy.yml` + `deploy-environment.yml` |
