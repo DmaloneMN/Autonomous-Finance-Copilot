@@ -36,11 +36,18 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Check parameters are filled in
+        run: |
+          file="infra/bicep/parameters/${{ inputs.environment }}.bicepparam"
+          if grep -nE "= '<[^>]+>'" "$file"; then
+            echo "::error file=$file::Replace the <placeholder> values listed above before deploying."
+            exit 1
+          fi
+
       - name: Deploy infrastructure and app
         id: deploy
         env:
           IMAGE_TAG: ${{ inputs.image_tag }}
-          ADLS_CONNECTION_STRING: ${{ secrets.ADLS_CONNECTION_STRING }}
         run: |
           url=$(az deployment group create \
             --resource-group "rg-afc-${{ inputs.environment }}" \

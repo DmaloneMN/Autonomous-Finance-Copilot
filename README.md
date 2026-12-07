@@ -308,6 +308,19 @@ Deploy a reusable enterprise architecture pattern for intelligent finance applic
 
 ---
 
+## Architecture
+
+![Autonomous Finance Copilot architecture](docs/architecture.svg)
+
+A signed-in user asks a question in the close review console. The orchestrator pulls the
+relevant policies from Azure AI Search and the period's figures from the ADLS Gen2 lakehouse,
+five specialist agents on Microsoft Foundry analyze them in parallel, and an executive agent
+synthesizes their findings. A final check verifies every figure against the data and every
+citation against the policies, and reports the token cost. The app reaches every service with
+its managed identity, so there are no keys or connection strings.
+
+---
+
 ## Getting Started
 
 ### Run locally
@@ -337,6 +350,7 @@ variables) is covered step by step in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 | `Dockerfile`, `docker-compose.yml` | Container image and local stack (API, Prometheus, Grafana) |
 | `infra/bicep/main.bicep` | Azure resources for one environment |
 | `infra/bicep/modules/` | Role assignments on the shared registry and Foundry resource |
+| `docs/DEPLOYMENT.md` | Full setup and deploy guide, including Entra sign-in |
 | `infra/bicep/parameters/` | Per-environment settings (`dev`, `staging`, `prod`) |
 | `.github/workflows/ci.yml` | Lint, type-check, Bicep validation, tests |
 | `.github/workflows/deploy.yml` | Build and deploy pipeline |

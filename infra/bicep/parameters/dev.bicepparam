@@ -1,16 +1,14 @@
 // Parameters for the dev environment (resource group rg-afc-dev).
-// Replace the <placeholders> with your values. Secrets are read from
-// environment variables at deploy time, never stored in this file.
+// These names match the resources already running in dev, so a deploy adopts them
+// instead of creating new ones. No secrets live in this file.
 using '../main.bicep'
 
 param environmentName = 'dev'
-param location = 'eastus'
+param location = 'eastus2'
 // Scale to zero when idle: near-free, but the first request after a quiet
 // period takes ~10-30 seconds while the app starts.
 param minReplicas = 0
 param maxReplicas = 2
-// Free tier: $0, 50 MB, one per subscription. Switch to 'basic' (~$74/month) if you outgrow it.
-param searchSku = 'free'
 
 // Set by the deploy workflow to the git commit SHA.
 param imageTag = readEnvironmentVariable('IMAGE_TAG', 'latest')
@@ -23,7 +21,16 @@ param foundryResourceGroup = 'rg-dmalone132-2100'
 param foundryProjectEndpoint = 'https://dmalone132-2109-resource.services.ai.azure.com/api/projects/dmalone132-2109'
 param foundryAgentModel = 'gpt-4o'
 
-// Microsoft Fabric
-param fabricWorkspaceId = '71f7cf68-eb6b-497a-a1ed-28d3f9b98b7e'
-param fabricLakehouseId = 'e574b13e-3480-498a-be2c-d0189a7d95e4'
-param adlsConnectionString = readEnvironmentVariable('ADLS_CONNECTION_STRING', '')
+// Azure AI Search: East US 2 had no capacity, so Search lives in East US.
+// Free tier: $0, 50 MB, one per subscription. Switch to 'basic' (~$74/month) if you outgrow it.
+param searchServiceName = 'srch-afc-dev-26844'
+param searchLocation = 'eastus'
+param searchSku = 'free'
+
+// Lakehouse storage (ADLS Gen2)
+param storageAccountName = 'stafcdev16257'
+
+// Microsoft Entra sign-in: the app registration's Application (client) ID.
+// Its client secret must be in this environment's Key Vault as 'easy-auth-client-secret'.
+// Leave empty ('') only if you want the app open without sign-in.
+param authClientId = '<auth-app-client-id>'

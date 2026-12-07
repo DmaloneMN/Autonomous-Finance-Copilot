@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 760" width="1240" height="760" font-family="Public Sans, Segoe UI, system-ui, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Autonomous Finance Copilot architecture</title>
+  <desc id="d">A signed-in finance user opens the close review console on Azure Container Apps. The orchestrator retrieves policies from Azure AI Search and figures from the ADLS Gen2 lakehouse, runs five specialist agents in parallel on Microsoft Foundry, and an executive agent synthesizes their findings, followed by a grounding and cost check. Every connection uses managed identity. GitHub Actions builds and deploys with OIDC and Bicep.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1e2a36"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2c5aa0"/>
+    </marker>
+    <style>
+      .box { fill: #fbfdfb; stroke: #1e2a36; stroke-width: 1.4; }
+      .soft { fill: #e5eee6; stroke: #c3d4c7; stroke-width: 1; }
+      .svc { fill: #ffffff; stroke: #1e2a36; stroke-width: 1.4; }
+      .t { fill: #1e2a36; font-size: 15px; font-weight: 600; }
+      .s { fill: #5a6a66; font-size: 12.5px; }
+      .n { fill: #5a6a66; font-size: 11.5px; font-weight: 600; }
+      .h { fill: #1e2a36; font-size: 13px; font-weight: 700; }
+      .mi { fill: #2c5aa0; font-size: 11.5px; font-style: italic; }
+      .line { stroke: #1e2a36; stroke-width: 1.4; fill: none; }
+      .mid { stroke: #2c5aa0; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <rect width="1240" height="760" fill="#f2f6f1"/>
+  <text x="32" y="42" style="font-size:22px;font-weight:700;fill:#1e2a36">Autonomous Finance Copilot</text>
+  <text x="32" y="66" class="s">Multi-agent close review on Azure. Dashed blue arrows: the app signs in with its managed identity, so there are no keys or connection strings.</text>
+
+  <!-- User and sign-in -->
+  <rect x="32" y="120" width="170" height="74" rx="4" class="box"/>
+  <text x="48" y="150" class="t">Finance user</text>
+  <text x="48" y="172" class="s">Browser: /console</text>
+
+  <rect x="32" y="234" width="170" height="86" rx="4" class="box"/>
+  <text x="48" y="262" class="t">Microsoft Entra ID</text>
+  <text x="48" y="284" class="s">Sign-in, assigned</text>
+  <text x="48" y="301" class="s">users only</text>
+  <path d="M117 194 V232" class="line" marker-end="url(#a)"/>
+  <path d="M202 277 H262" class="line" marker-end="url(#a)"/>
+  <text x="208" y="268" class="n">signed in</text>
+
+  <!-- Container App -->
+  <rect x="264" y="96" width="610" height="452" rx="6" class="box"/>
+  <text x="284" y="124" class="h">Azure Container Apps: FastAPI app (scales to zero in dev)</text>
+  <text x="284" y="143" class="s">Close review console, REST API and live step stream, run history and memo export</text>
+
+  <!-- Flow inside app -->
+  <rect x="284" y="164" width="268" height="46" rx="3" class="soft"/>
+  <text x="298" y="192" class="t" style="font-size:13.5px">1  Search policies</text>
+  <rect x="586" y="164" width="268" height="46" rx="3" class="soft"/>
+  <text x="600" y="192" class="t" style="font-size:13.5px">2  Load lakehouse figures</text>
+
+  <rect x="284" y="230" width="570" height="46" rx="3" class="soft"/>
+  <text x="298" y="258" class="t" style="font-size:13.5px">3  Orchestrator agent plans the analysis</text>
+  <path d="M418 210 V228" class="line" marker-end="url(#a)"/>
+  <path d="M720 210 V228" class="line" marker-end="url(#a)"/>
+
+  <text x="298" y="302" class="n">4  Specialists run in parallel (fan-out)</text>
+  <g>
+    <rect x="284" y="312" width="106" height="58" rx="3" class="svc"/>
+    <text x="296" y="337" class="t" style="font-size:13px">Variance</text>
+    <text x="296" y="356" class="s" style="font-size:11.5px">vs budget</text>
+    <rect x="400" y="312" width="106" height="58" rx="3" class="svc"/>
+    <text x="412" y="337" class="t" style="font-size:13px">Budget</text>
+    <text x="412" y="356" class="s" style="font-size:11.5px">consumption</text>
+    <rect x="516" y="312" width="106" height="58" rx="3" class="svc"/>
+    <text x="528" y="337" class="t" style="font-size:13px">Forecast</text>
+    <text x="528" y="356" class="s" style="font-size:11.5px">run rate</text>
+    <rect x="632" y="312" width="106" height="58" rx="3" class="svc"/>
+    <text x="644" y="337" class="t" style="font-size:13px">Vendor risk</text>
+    <text x="644" y="356" class="s" style="font-size:11.5px">contracts</text>
+    <rect x="748" y="312" width="106" height="58" rx="3" class="svc"/>
+    <text x="760" y="337" class="t" style="font-size:13px">Anomalies</text>
+    <text x="760" y="356" class="s" style="font-size:11.5px">exceptions</text>
+  </g>
+  <path d="M569 276 V310" class="line" marker-end="url(#a)"/>
+
+  <rect x="284" y="400" width="570" height="46" rx="3" class="soft"/>
+  <text x="298" y="428" class="t" style="font-size:13.5px">5  Executive agent synthesizes the findings (fan-in)</text>
+  <path d="M337 370 V398" class="line" marker-end="url(#a)"/>
+  <path d="M453 370 V398" class="line" marker-end="url(#a)"/>
+  <path d="M569 370 V398" class="line" marker-end="url(#a)"/>
+  <path d="M685 370 V398" class="line" marker-end="url(#a)"/>
+  <path d="M801 370 V398" class="line" marker-end="url(#a)"/>
+
+  <rect x="284" y="466" width="570" height="62" rx="3" class="soft"/>
+  <text x="298" y="492" class="t" style="font-size:13.5px">6  Grounding and cost check</text>
+  <text x="298" y="512" class="s">Every figure checked against the data, every citation against the policies; tokens and USD</text>
+  <path d="M569 446 V464" class="line" marker-end="url(#a)"/>
+
+  <!-- Azure services -->
+  <rect x="940" y="96" width="268" height="104" rx="4" class="svc"/>
+  <text x="956" y="124" class="t">Microsoft Foundry</text>
+  <text x="956" y="146" class="s">7 prompt agents, versioned</text>
+  <text x="956" y="164" class="s">automatically; gpt-4o via the</text>
+  <text x="956" y="182" class="s">Responses API</text>
+
+  <rect x="940" y="226" width="268" height="92" rx="4" class="svc"/>
+  <text x="956" y="254" class="t">Azure AI Search</text>
+  <text x="956" y="276" class="s">finance-knowledge index: policies,</text>
+  <text x="956" y="294" class="s">procedures, vendors, transactions</text>
+
+  <rect x="940" y="344" width="268" height="112" rx="4" class="svc"/>
+  <text x="956" y="372" class="t">ADLS Gen2 lakehouse</text>
+  <text x="956" y="394" class="s">Delta tables: Bronze, Silver, Gold</text>
+  <text x="956" y="412" class="s">(budget vs actual, vendor spend,</text>
+  <text x="956" y="430" class="s">policy exceptions) and run history</text>
+
+  <rect x="940" y="482" width="128" height="66" rx="4" class="svc"/>
+  <text x="954" y="510" class="t" style="font-size:13.5px">Key Vault</text>
+  <text x="954" y="530" class="s" style="font-size:11.5px">sign-in secret</text>
+  <rect x="1080" y="482" width="128" height="66" rx="4" class="svc"/>
+  <text x="1094" y="510" class="t" style="font-size:13.5px">Log Analytics</text>
+  <text x="1094" y="530" class="s" style="font-size:11.5px">logs, audit trail</text>
+
+  <!-- Managed identity links -->
+  <path d="M874 148 H938" class="mid" marker-end="url(#ab)"/>
+  <path d="M874 272 H938" class="mid" marker-end="url(#ab)"/>
+  <path d="M874 400 H938" class="mid" marker-end="url(#ab)"/>
+  <path d="M874 515 H938" class="mid" marker-end="url(#ab)"/>
+
+  <!-- Delivery -->
+  <rect x="32" y="600" width="1176" height="128" rx="6" fill="none" stroke="#c3d4c7" stroke-width="1.2"/>
+  <text x="52" y="628" class="h">Delivery</text>
+  <rect x="52" y="644" width="210" height="64" rx="3" class="svc"/>
+  <text x="66" y="670" class="t" style="font-size:13.5px">GitHub: push to main</text>
+  <text x="66" y="690" class="s" style="font-size:11.5px">CI: lint, types, Bicep, tests</text>
+  <rect x="310" y="644" width="220" height="64" rx="3" class="svc"/>
+  <text x="324" y="670" class="t" style="font-size:13.5px">GitHub Actions deploy</text>
+  <text x="324" y="690" class="s" style="font-size:11.5px">signs in to Azure with OIDC</text>
+  <rect x="578" y="644" width="220" height="64" rx="3" class="svc"/>
+  <text x="592" y="670" class="t" style="font-size:13.5px">Container Registry</text>
+  <text x="592" y="690" class="s" style="font-size:11.5px">image built in Azure, pinned deps</text>
+  <rect x="846" y="644" width="342" height="64" rx="3" class="svc"/>
+  <text x="860" y="670" class="t" style="font-size:13.5px">Bicep: dev auto, staging and prod manual</text>
+  <text x="860" y="690" class="s" style="font-size:11.5px">roles, sign-in and settings as code; /health check</text>
+  <path d="M262 676 H308" class="line" marker-end="url(#a)"/>
+  <path d="M530 676 H576" class="line" marker-end="url(#a)"/>
+  <path d="M798 676 H844" class="line" marker-end="url(#a)"/>
+  <path d="M1074 644 V554" class="line" marker-end="url(#a)"/>
+  <text x="1082" y="584" class="n">deploys</text>
+</svg>
